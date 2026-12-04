@@ -131,13 +131,19 @@ and [runbook](SERVICENOW_ENTERPRISE_RUNBOOK.md).
 > Integrations will be **opt-in** and must never become a hard runtime
 > dependency — PreflightOps always works fully offline.
 
-## Future / under consideration
+## Operational readiness and pilot calibration
 
-Stage 16 operational resilience adds opt-in local telemetry, bounded provider queue
-waiting and CLI inputs, fault/concurrency testing, a measurable offline SLO probe,
-and operational recovery/retention runbooks. Closure evidence and remaining limits
-are tracked in [stage 16 verification](STAGE16_VERIFICATION.md). It does not establish
-production pilot readiness (stage 17) or independent maturity assessment (stage 18).
+Stage 16 added optional local telemetry, time limits for providers, bounded CLI
+inputs, fault and concurrency tests, and a recovery runbook. The engineering
+measurements and the remaining 30-day field objective are documented in the
+[stage 16 verification record](STAGE16_VERIFICATION.md).
+
+Stage 17 provides a [shadow pilot protocol](PILOT_RUNBOOK.md), a versioned
+observation schema and a [post-pilot review template](PILOT_REVIEW_TEMPLATE.md).
+The protocol calls for human labels and observed outcomes before considering any
+change to deployment gates. Adoption and accuracy in the field await a real cohort.
+
+## Future / under consideration
 
 - Policy-as-code approval workflows.
 - Additional cloud providers and IaC tools (Pulumi, CloudFormation).
