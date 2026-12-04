@@ -34,3 +34,37 @@ y [seguridad](https://github.com/pedroluna-gh/preflightops/actions/runs/47238941
 La recuperación demostrada abarca el CLI local, los artefactos identificados y los
 inputs de prueba conservados. Quedan pendientes la aprobación de licencias para
 publicación, la medición de campo y la revisión externa del uso que corresponda.
+
+## Verificación posterior a la integración de la etapa 17
+
+En el commit evaluado `1c22a43459cf6c0d7015beeba4a9746bb6a57a96` finalizaron correctamente
+[CI](https://github.com/pedroluna-gh/preflightops/actions/runs/47241597453),
+[Security](https://github.com/pedroluna-gh/preflightops/actions/runs/47241597376)
+y [OpenSSF Scorecard](https://github.com/pedroluna-gh/preflightops/actions/runs/47241597339).
+El control Required pasó. La revisión de dependencias estaba configurada para el PR y se
+omitió en el evento push. Los cambios documentales, de schema y de pruebas quedaban fuera
+de las rutas del flujo de fuzzing.
+El [acta de cierre del PR #59](https://github.com/pedroluna-gh/preflightops/pull/59#issuecomment-7397855577) conserva la comprobación posterior a la fusión.
+El [resultado de Scorecard](https://github.com/pedroluna-gh/preflightops/actions/runs/47241597339/job/144733920424)
+registró cinco hallazgos. En esa muestra, 27 de 30 cambios tenían análisis estático de
+seguridad y 0 de 25 tenían revisión aprobada.
+
+## Integridad del expediente de la etapa 18
+
+El [PR #60](https://github.com/pedroluna-gh/preflightops/pull/60) presentó el informe y cinco
+archivos OpenSpec en `3e9b498156f567c8b5b8f4aca5819920d1edb28e`. Los seis objetos Markdown
+coincidieron con la copia local por huella de objeto después de normalizar los saltos a LF.
+La revisión incluye exclusivamente documentación del producto evaluado.
+
+[CI del expediente](https://github.com/pedroluna-gh/preflightops/actions/runs/47242200003)
+completó sus once trabajos, incluido Required. [Security del expediente](https://github.com/pedroluna-gh/preflightops/actions/runs/47242200243)
+completó CodeQL y la revisión de dependencias. GitHub también registró el control de resultados
+del análisis de código.
+
+OpenSpec validó en modo estricto los 14 elementos del expediente activo. Después del archivo
+pasaron las 14 especificaciones vigentes y el control de tareas archivadas de la etapa 18.
+El archivo promueve la [especificación de evaluación de madurez](../../../specs/maturity-review/spec.md)
+y conserva el [informe fechado](../../../../docs/FINAL_MATURITY_REVIEW.md). La publicación de
+este archivo, los controles sobre su revisión final y la verificación del commit integrado
+se registran por separado en el PR. Una actualización de este expediente requiere una revisión
+documental que conserve la versión de producto y las fuentes originales.

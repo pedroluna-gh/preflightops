@@ -9,4 +9,4 @@
 
 ## 3. Integridad del expediente
 - [x] 3.1 Validar la especificación y los enlaces y confirmar que el cambio es documental.
-- [ ] 3.2 Verificar los resultados de CI sobre el expediente presentado y preservar la trazabilidad.
+- [x] 3.2 Verificar los resultados de CI sobre el expediente presentado y preservar la trazabilidad ([evidencia](evidence.md)).
