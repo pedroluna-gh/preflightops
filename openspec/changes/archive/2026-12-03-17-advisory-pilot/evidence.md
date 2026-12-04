@@ -21,6 +21,26 @@ SHA-256 del wheel de desarrollo: `c8c8547e32fe28e820ae4697e4a6d9aa57813ef75d5ea7
 SHA-256 de la distribución fuente: `234129021220112b956a1d9946efa885092fae53538bbd2cb72b466a6907b9be`.
 El schema del piloto se consume desde el repositorio. El paquete ejecutable conserva el mismo wheel que la etapa anterior.
 
+## Verificación en GitHub
+
+Los diez archivos publicados en la revisión `bcf01323dca89d697adc9ab82d9f8cf613f382a9`
+del [PR #59](https://github.com/pedroluna-gh/preflightops/pull/59) coincidieron con los archivos locales
+verificados, comparados por identificador de objeto sobre texto UTF-8 con saltos LF.
+Los 14 controles de esa revisión finalizaron correctamente.
+
+| Ejecución | Cobertura |
+| --- | --- |
+| [CI](https://github.com/pedroluna-gh/preflightops/actions/runs/47237885218) | 11 trabajos aprobados. Calidad y paquetes, cinco combinaciones de plataforma y Python, tres auditorías, contrato de Action y control requerido. |
+| [Security](https://github.com/pedroluna-gh/preflightops/actions/runs/47237885163) | CodeQL y revisión de dependencias aprobados. GitHub también registró el control de resultados de análisis de código. |
+
+El archivo promueve la [especificación del piloto](../../../specs/advisory-pilot/spec.md).
+Antes del archivo, OpenSpec validó el cambio activo y 12 especificaciones en modo estricto.
+Después del archivo, las 13 especificaciones vigentes pasaron la misma validación y
+el verificador de cambios archivados confirmó todas las tareas de la etapa 17.
+El commit que incorpora este archivo requiere su propio CI antes de la fusión. Los resultados
+de esa revisión y del commit integrado se registran en el PR. Las comprobaciones de campo
+siguen pendientes de una cohorte consentida, etiquetas humanas y seguimiento completo.
+
 ## Alcance y reversión
 
 Faltan participantes, etiquetas humanas de referencia y resultados observados. La falta de

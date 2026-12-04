@@ -9,4 +9,4 @@
 
 ## 3. Verificación
 - [x] 3.1 Ejecutar pruebas locales, cobertura, calidad, packaging y validación OpenSpec.
-- [ ] 3.2 Registrar evidencia, límites y rollback y verificar el contenido en GitHub con CI verde.
+- [x] 3.2 Registrar evidencia, límites y rollback y verificar el contenido en GitHub con CI verde ([verificación](evidence.md)).
