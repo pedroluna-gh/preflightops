@@ -21,6 +21,7 @@ import json
 import sys
 import time
 from pathlib import Path
+from typing import TextIO
 
 import yaml
 
@@ -129,7 +130,12 @@ def _load_terraform_json(path):
     return read_text(path)
 
 
-def _render_assessment_report_cli(argv: list[str], observation: dict | None = None) -> int:
+def _render_assessment_report_cli(
+    argv: list[str],
+    observation: dict | None = None,
+    *,
+    parse_args=argparse.ArgumentParser.parse_args,
+) -> int:
     parser = argparse.ArgumentParser(
         prog="preflightops report render",
         description="Render deterministic, offline outputs from Assessment Contract v1.",
@@ -158,7 +164,7 @@ def _render_assessment_report_cli(argv: list[str], observation: dict | None = No
         action="store_true",
         help="Explicitly allow replacement of requested local output files.",
     )
-    args = parser.parse_args(argv)
+    args = parse_args(parser, argv)
 
     requested = {
         "json": args.json_output,
@@ -217,16 +223,18 @@ def _render_assessment_report_cli(argv: list[str], observation: dict | None = No
     return 0
 
 
-def _main(argv=None, *, observation: dict | None = None) -> int:
+def _main(
+    argv=None, *, observation: dict | None = None, parse_args=argparse.ArgumentParser.parse_args
+) -> int:
     effective_argv = list(sys.argv[1:] if argv is None else argv)
     if effective_argv[:1] == ["evidence"]:
-        return evidence_cli(effective_argv[1:])
+        return evidence_cli(effective_argv[1:], parse_args=parse_args)
     if effective_argv[:1] == ["policy"]:
-        return governance_cli(effective_argv[1:])
+        return governance_cli(effective_argv[1:], parse_args=parse_args)
     if effective_argv[:1] == ["waiver"]:
-        return waiver_cli(effective_argv[1:])
+        return waiver_cli(effective_argv[1:], parse_args=parse_args)
     if effective_argv[:2] == ["report", "render"]:
-        return _render_assessment_report_cli(effective_argv[2:], observation)
+        return _render_assessment_report_cli(effective_argv[2:], observation, parse_args=parse_args)
 
     parser = argparse.ArgumentParser(
         prog="preflightops",
@@ -421,7 +429,9 @@ def _main(argv=None, *, observation: dict | None = None) -> int:
         "--governance-at",
         help="Explicit RFC 3339 time for replaying policy and waiver validity offline.",
     )
-    args = parser.parse_args(effective_argv)
+    args = parse_args(parser, effective_argv)
+    if args.telemetry_output is not None or args.correlation_id is not None:
+        parser.error("spell --telemetry-output and --correlation-id in full")
 
     try:
         governance_at = governance_time(args.governance_at)
@@ -699,45 +709,50 @@ def main(argv=None) -> int:
             raise OperationsError("Correlation requires an explicit telemetry destination.")
         recorder = OperationsRecorder(options.correlation_id)
         destination = Path(options.telemetry_output).resolve()
-        # Refuse output aliases, including --output=PATH and the implicit report.
-        output_paths = ["report.md", "servicenow-preview.json"]
-        for index, argument in enumerate(remaining):
-            flag, separator, value = argument.partition("=")
-            if flag == "--output" or flag.endswith("-output"):
-                if separator:
-                    output_paths.append(value)
-                elif index + 1 < len(remaining):
-                    output_paths.append(remaining[index + 1])
-        if destination in {Path(path).resolve() for path in output_paths}:
-            raise OperationsError("Telemetry must use a separate output destination.")
-        # Reserve before assessment: existing inputs/outputs are never replaced.
-        handle = destination.open("x", encoding="utf-8", newline="\n")
     except (OSError, ValueError):
         print("Telemetry error: invalid configuration or destination unavailable.", file=sys.stderr)
         return 2
+    handle: TextIO | None = None
+
+    def parse_and_reserve(
+        parser: argparse.ArgumentParser, arguments: list[str]
+    ) -> argparse.Namespace:
+        nonlocal handle
+        parsed = parser.parse_args(arguments)
+        # The command parser resolves abbreviations, repeated flags and implicit destinations.
+        for name, path in vars(parsed).items():
+            if path and (name == "output" or name.endswith("_output")):
+                if destination == Path(path).resolve():
+                    raise OperationsError("Telemetry must use a separate output destination.")
+        handle = destination.open("x", encoding="utf-8", newline="\n")
+        return parsed
+
     observation: dict = {}
     started = time.monotonic()
     code = 2
     try:
         try:
-            code = _main(remaining, observation=observation)
+            code = _main(remaining, observation=observation, parse_args=parse_and_reserve)
         except SystemExit as exc:
             code = exc.code if isinstance(exc.code, int) else 2
+            if handle is None:
+                # A syntax error or --help exits before any command can write outputs.
+                handle = destination.open("x", encoding="utf-8", newline="\n")
             raise
         finally:
-            recorder.record(
-                kind="cli",
-                outcome="completed" if code == 0 else "blocked" if code == 1 else "error",
-                duration_seconds=max(0, time.monotonic() - started),
-                risk=observation.get("risk", "UNKNOWN"),
-                assessment_id=observation.get("assessment_id"),
-            )
-            with handle:
-                handle.write(recorder.serialize())
-                handle.flush()
+            if handle is not None:
+                with handle:
+                    recorder.record(
+                        kind="cli",
+                        outcome="completed" if code == 0 else "blocked" if code == 1 else "error",
+                        duration_seconds=max(0, time.monotonic() - started),
+                        risk=observation.get("risk", "UNKNOWN"),
+                        assessment_id=observation.get("assessment_id"),
+                    )
+                    handle.write(recorder.serialize())
+                    handle.flush()
     except (OSError, OperationsError):
-        handle.close()
-        print("Telemetry error: local evidence could not be persisted.", file=sys.stderr)
+        print("Telemetry error: destination invalid, in use or unavailable.", file=sys.stderr)
         return 2
     return code
 

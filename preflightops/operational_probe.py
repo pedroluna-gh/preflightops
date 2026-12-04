@@ -47,7 +47,9 @@ def run_probe(iterations: int = 100) -> dict:
         FakeProvider(ProviderCapabilities("probe", "1", ("monitoring",)), ()),
         ProviderRequest("a" * 64, "b" * 64, ("monitoring",), "2026-01-01T00:00:00Z"),
     )
-    fail_closed = all(e.status == "UNKNOWN" and e.error_code == "MISSING" for e in missing)
+    fail_closed = [(e.control_id, e.status, e.error_code) for e in missing] == [
+        ("monitoring", "UNKNOWN", "MISSING")
+    ]
     goals = {
         "deterministic_replay": mismatches == 0,
         "missing_evidence_fails_closed": fail_closed,
@@ -61,7 +63,11 @@ def run_probe(iterations: int = 100) -> dict:
         "platform": sys.platform,
         "workload": "bundled-low-risk-single-process-warm-v1",
         "iterations": iterations,
-        "latency_ms": {"p50": samples[iterations // 2], "p95": p95, "max": samples[-1]},
+        "latency_ms": {
+            "p50": samples[math.ceil(iterations * 0.5) - 1],
+            "p95": p95,
+            "max": samples[-1],
+        },
         "throughput_per_second": iterations / elapsed,
         "peak_python_bytes": peak,
         "replay_mismatches": mismatches,

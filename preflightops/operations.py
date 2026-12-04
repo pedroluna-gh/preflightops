@@ -44,7 +44,7 @@ class OperationsRecorder:
             raise OperationsError("Correlation ID must be 32 approved lowercase hex characters.")
         if type(capacity) is not int or not 1 <= capacity <= 256:
             raise OperationsError("Event capacity must be between 1 and 256.")
-        self.correlation_id = identity
+        self._correlation_id = identity
         self._events: deque[dict[str, Any]] = deque(maxlen=capacity)
         self._lock = threading.Lock()
         self._metrics = dict.fromkeys(
@@ -59,6 +59,10 @@ class OperationsRecorder:
             + [f"latency_{k}_sum_ms" for k in KINDS],
             0,
         )
+
+    @property
+    def correlation_id(self) -> str:
+        return self._correlation_id
 
     def record(
         self,

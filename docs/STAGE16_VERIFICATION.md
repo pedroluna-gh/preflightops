@@ -1,4 +1,4 @@
-# Verificación de etapa 16 — 2026-11-21
+# Verificación de etapa 16
 
 ## Alcance y base
 
@@ -11,7 +11,7 @@ OpenSpec: `16-resilience-operations`; ADR 0016, schema `operations-v1`, pruebas 
 [runbook](OPERATIONS_RUNBOOK.md). El diseño balanceado mantiene el core offline y
 la telemetría separada de la evidencia reproducible.
 
-## Evidencia local
+## Primera verificación local — 2026-11-21
 
 Windows, Python 3.12.13; entorno congelado con el lock corregido en #53.
 
@@ -54,6 +54,34 @@ con fixture LOW, warm, un proceso y `tracemalloc` activado:
 Las mediciones varían por host; el procedimiento y el resultado semántico son
 reproducibles, no los cronómetros. Memoria Python no equivale a RSS. La sonda se
 ejecuta también en CI y conserva su JSON sintético durante 7 días.
+
+## Revisión local — 2026-12-03
+
+La sonda exige un único control `monitoring` con estado `UNKNOWN/MISSING`: una
+respuesta vacía, un control distinto o controles duplicados incumplen el objetivo.
+p50 y p95 usan el método de rango más cercano. El recorder conserva el identificador
+de correlación validado durante toda su vida. El CLI comprueba que el destino de
+telemetría sea distinto de los archivos de salida efectivos de cada comando después
+de interpretar valores por defecto, opciones repetidas y abreviaturas.
+
+Se añadieron 12 pruebas de regresión. En Windows con Python 3.12.13 pasaron
+**1.260 pruebas** en 25,98 s, con **87,71% de cobertura** incluyendo ramas.
+La selección de resiliencia y provider pasó sus 73 pruebas. Ruff validó el formato
+y lint de 105 archivos Python, incluido el código de fuzzing. Mypy validó
+41 módulos y OpenSpec estricto validó los 12 elementos.
+
+En 100 evaluaciones offline la latencia p50 fue 0,294 ms, p95 0,468 ms, el pico de
+memoria Python 84.902 bytes y hubo cero diferencias de replay. Los dos builds de la
+fuente corregida reprodujeron cada artefacto byte por byte.
+
+| Artefacto | SHA-256 |
+| --- | --- |
+| `preflightops-0.4.2-py3-none-any.whl` | `c8c8547e32fe28e820ae4697e4a6d9aa57813ef75d5ea76d4657e6baad92e83d` |
+| `preflightops-0.4.2.tar.gz` | `fcc0640ba25e1c6b69cc23a58f4a675031384fdeca5db5c2f49c68d6bceb372c` |
+
+Twine validó ambos artefactos. Se verificó el inventario de dependencias del lock
+y se instaló el wheel con sus dependencias en un entorno vacío, donde se probaron
+la versión, los casos LOW y CRITICAL, y sus reportes y telemetría local.
 
 ## Gate remoto y cierre
 

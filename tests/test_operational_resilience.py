@@ -4,6 +4,7 @@ import json
 import socket
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import jsonschema
@@ -95,6 +96,15 @@ def test_operations_schema_rejects_extra_labels_and_raw_payloads():
 def test_recorder_rejects_unapproved_identifiers_and_limits(kwargs):
     with pytest.raises(OperationsError):
         OperationsRecorder(**kwargs)
+
+
+def test_correlation_stays_valid_for_the_lifetime_of_the_recorder():
+    recorder = OperationsRecorder("a" * 32)
+    with pytest.raises(AttributeError):
+        recorder.correlation_id = "synthetic-invalid"
+    recorder.record(kind="cli", outcome="completed", duration_seconds=0)
+    document = recorder.document()
+    assert document["correlation_id"] == document["events"][0]["correlation_id"] == "a" * 32
 
 
 @pytest.mark.parametrize(
@@ -382,6 +392,40 @@ def test_critical_cli_remains_blocked_and_render_links_valid_assessment(tmp_path
     )
 
 
+@pytest.mark.parametrize(
+    ("command", "telemetry"),
+    [
+        ("policy diff --base a --candidate b --context c", "policy-diff.json"),
+        (
+            "policy simulate --base a --candidate b --services s --change c",
+            "policy-simulation.json",
+        ),
+        ("--services s --change c --out=reserved", "reserved"),
+        ("report render --assessment a --mark reserved --overwrite", "reserved"),
+        ("waiver sign --waiver w --key-id k --out=reserved", "reserved"),
+        (
+            "evidence generate --assessment a --change c --out proof --legacy-out=reserved",
+            "reserved",
+        ),
+    ],
+)
+def test_telemetry_rejects_effective_command_output_before_writing(
+    command, telemetry, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    assert cli.main([*command.split(), "--telemetry-output", telemetry]) == 2
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_telemetry_uses_only_the_effective_value_of_repeated_output_options(tmp_path):
+    telemetry = tmp_path / "operations.json"
+    args = args_for(tmp_path)
+    flags = [*args[:4], "--out", str(telemetry), *args[4:], "--telemetry-output", str(telemetry)]
+    assert cli.main(flags) == 0
+    assert (tmp_path / "report.md").is_file()
+    assert json.loads(telemetry.read_text())["metrics"]["verdict_LOW"] == 1
+
+
 def test_cli_persistence_failure_and_parser_error_are_not_success(tmp_path, monkeypatch):
     original = Path.open
     target = tmp_path / "ops.json"
@@ -433,3 +477,26 @@ def test_probe_is_measurable_reproducible_and_preserves_outputs(tmp_path, capsys
     assert probe_main(["--iterations", "10", "--output", str(output)]) == 2
     assert probe_main(["--iterations", "1"]) == 2
     assert "token" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("controls", [(), ("rollback",), ("monitoring", "monitoring")])
+def test_probe_requires_exactly_the_missing_control_it_requested(monkeypatch, controls):
+    output = tuple(
+        replace(evidence(control), status="UNKNOWN", confidence=0, error_code="MISSING")
+        for control in controls
+    )
+    monkeypatch.setattr(ProviderRunner, "run", lambda *args: output)
+    result = run_probe(10)
+    assert not result["goals"]["missing_evidence_fails_closed"]
+    assert not result["passed"]
+
+
+def test_probe_reports_nearest_rank_percentiles_for_even_sample(monkeypatch):
+    timestamps = [0.0]
+    for duration_ms in range(1, 11):
+        timestamps.extend((timestamps[-1], timestamps[-1] + duration_ms / 1000))
+    timestamps.append(timestamps[-1])
+    clock = iter(timestamps)
+    monkeypatch.setattr("preflightops.operational_probe.time.perf_counter", lambda: next(clock))
+    result = run_probe(10)
+    assert result["latency_ms"] == pytest.approx({"p50": 5, "p95": 10, "max": 10})
