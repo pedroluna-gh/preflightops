@@ -705,7 +705,7 @@ def apply_verified_waivers(result: dict, waivers: list[dict]) -> dict:
     return enriched
 
 
-def governance_cli(argv: list[str]) -> int:
+def governance_cli(argv: list[str], *, parse_args=argparse.ArgumentParser.parse_args) -> int:
     parser = argparse.ArgumentParser(prog="preflightops policy")
     sub = parser.add_subparsers(dest="command", required=True)
     lint = sub.add_parser("lint", help="Validate policy metadata, hierarchy, dates, and signature.")
@@ -738,7 +738,7 @@ def governance_cli(argv: list[str]) -> int:
         "--at", help="Explicit RFC 3339 validation time for reproducible simulation."
     )
     simulate.add_argument("--output", default="policy-simulation.json")
-    args = parser.parse_args(argv)
+    args = parse_args(parser, argv)
     try:
         if args.command == "lint":
             document = _load_document(args.policy)
@@ -879,7 +879,7 @@ def governance_cli(argv: list[str]) -> int:
         return 2
 
 
-def waiver_cli(argv: list[str]) -> int:
+def waiver_cli(argv: list[str], *, parse_args=argparse.ArgumentParser.parse_args) -> int:
     parser = argparse.ArgumentParser(prog="preflightops waiver")
     sub = parser.add_subparsers(dest="command", required=True)
     sign = sub.add_parser("sign")
@@ -891,7 +891,7 @@ def waiver_cli(argv: list[str]) -> int:
     verify.add_argument("--public-key")
     verify.add_argument("--policy-digest", required=True)
     verify.add_argument("--context", required=True)
-    args = parser.parse_args(argv)
+    args = parse_args(parser, argv)
     try:
         document = _load_document(args.waiver)
         if args.command == "sign":

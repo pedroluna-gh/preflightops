@@ -501,7 +501,7 @@ def _write_json(path: str | Path, value: Any) -> None:
     Path(path).write_text(rendered, encoding="utf-8")
 
 
-def evidence_cli(argv: Sequence[str]) -> int:
+def evidence_cli(argv: Sequence[str], *, parse_args=argparse.ArgumentParser.parse_args) -> int:
     """Entry point for ``preflightops evidence generate|verify``."""
 
     parser = argparse.ArgumentParser(prog="preflightops evidence")
@@ -535,7 +535,7 @@ def evidence_cli(argv: Sequence[str]) -> int:
     verify.add_argument("--expected-input", action="append", default=[], metavar="NAME=PATH")
     verify.add_argument("--max-age-seconds", type=int, default=None)
 
-    args = parser.parse_args(list(argv))
+    args = parse_args(parser, list(argv))
     try:
         if args.evidence_command == "generate":
             assessment = _load_document(args.assessment)
