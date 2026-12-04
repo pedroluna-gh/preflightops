@@ -85,10 +85,18 @@ la versión, los casos LOW y CRITICAL, y sus reportes y telemetría local.
 
 ## Gate remoto y cierre
 
-Antes del cierre se requieren el PR publicado, checks verdes sobre su head final,
-verificación de los archivos remotos y evidencia enlazada en el PR. Este documento
-registra resultados locales; no sustituye ese gate. El checklist OpenSpec conserva
-pendientes los pasos que todavía requieren verificación remota.
+Los 15 controles del [PR #58](https://github.com/pedroluna-gh/preflightops/pull/58)
+aprobaron la implementación `f614dd06d38f36f1744abc086f7016080c8a7d44`.
+[CI](https://github.com/pedroluna-gh/preflightops/actions/runs/47234970317)
+completó sus 11 trabajos, [Security](https://github.com/pedroluna-gh/preflightops/actions/runs/47234970356)
+completó CodeQL y la revisión de dependencias, y [Fuzzing](https://github.com/pedroluna-gh/preflightops/actions/runs/47234970819)
+completó ClusterFuzzLite. GitHub también registró el control de análisis de código.
+
+El [registro de archivo OpenSpec](../openspec/changes/archive/2026-12-03-16-resilience-operations/evidence.md)
+identifica las especificaciones promovidas y la revisión verificada. El cierre de
+la fusión requiere volver a verificar los controles sobre el commit que incorpore
+el archivo y sobre la versión sincronizada con las actualizaciones de seguridad.
+Los resultados posteriores a la fusión se registran en el PR.
 
 ## Riesgos residuales y rollback
 

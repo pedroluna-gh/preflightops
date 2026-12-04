@@ -14,5 +14,5 @@
 
 ## 4. Cierre
 - [x] 4.1 Ejecutar suite completa, cobertura, Ruff, mypy y packaging.
-- [ ] 4.2 Publicar PR descriptivo, resolver hallazgos y exigir CI verde.
-- [ ] 4.3 Registrar evidencia final, riesgos residuales y rollback; archivar sólo al verificar.
+- [x] 4.2 Publicar PR descriptivo, resolver hallazgos y exigir CI verde.
+- [x] 4.3 Registrar evidencia final, riesgos residuales y rollback; archivar sólo al verificar.
