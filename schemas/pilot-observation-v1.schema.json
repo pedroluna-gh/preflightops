@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://preflightops.dev/schemas/pilot-observation-v1.schema.json",
+  "title": "PreflightOps pilot observation v1",
+  "description": "One anonymous observation of a change in a historical baseline or advisory pilot. Missing measurements are null. Exclude synthetic fixtures from operational results.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "consent_basis", "source", "partition", "tier", "technology",
+    "change_type", "pre_cab_minutes", "rework_count", "evidence_completeness_pct",
+    "manual_fields_avoided", "reviewer_rating", "signal", "human_label", "override",
+    "outcome"
+  ],
+  "properties": {
+    "schema_version": {"const": "pilot-observation-v1"},
+    "consent_basis": {
+      "enum": ["synthetic_fixture", "obtained_before_collection"],
+      "description": "Real observations require prior stakeholder consent recorded outside this anonymous dataset."
+    },
+    "source": {"enum": ["baseline", "shadow"]},
+    "partition": {
+      "enum": ["calibration", "holdout", null],
+      "description": "Assign shadow observations before looking at their outcomes."
+    },
+    "tier": {"enum": ["tier-0", "tier-1", "tier-2", "tier-3", "unknown"]},
+    "technology": {"enum": ["terraform", "kubernetes", "application", "mixed", "other", "unknown"]},
+    "change_type": {"enum": ["deployment", "infrastructure", "configuration", "data", "other", "unknown"]},
+    "pre_cab_minutes": {"type": ["integer", "null"], "minimum": 0, "maximum": 525600},
+    "rework_count": {
+      "type": ["integer", "null"], "minimum": 0, "maximum": 100,
+      "description": "Number of requests to revise the change before review."
+    },
+    "evidence_completeness_pct": {
+      "type": ["integer", "null"], "minimum": 0, "maximum": 100,
+      "description": "Rounded percentage of applicable evidence items present. Use null if no denominator was measured."
+    },
+    "manual_fields_avoided": {
+      "type": ["integer", "null"], "minimum": 0, "maximum": 1000,
+      "description": "Count only verified manual entries avoided during the shadow observation."
+    },
+    "reviewer_rating": {"type": ["integer", "null"], "minimum": 1, "maximum": 5},
+    "signal": {
+      "enum": ["flagged", "clear", "unknown", null],
+      "description": "The advisory evaluation indicated review, found no qualifying flag, or lacked conclusive evidence. Baseline has no signal."
+    },
+    "human_label": {
+      "enum": ["needs_review", "ready", "unknown"],
+      "description": "Adjudicated reference label. Use unknown while unresolved."
+    },
+    "override": {
+      "type": ["boolean", "null"],
+      "description": "Whether a human overrode a conclusive advisory signal. Use null if inapplicable or unobserved."
+    },
+    "outcome": {
+      "description": "Actual post-deployment outcome after the full seven-day observation window. Use null until confirmed, including changes never deployed.",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["change_failed", "unplanned_rollback", "change_incident"],
+          "properties": {
+            "change_failed": {"type": "boolean"},
+            "unplanned_rollback": {"type": "boolean"},
+            "change_incident": {"type": "boolean"}
+          },
+          "if": {"properties": {"change_failed": {"const": false}}},
+          "then": {"properties": {"unplanned_rollback": {"const": false}, "change_incident": {"const": false}}}
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"source": {"const": "baseline"}}},
+      "then": {"properties": {
+        "partition": {"type": "null"}, "signal": {"type": "null"},
+        "manual_fields_avoided": {"type": "null"}, "override": {"type": "null"}
+      }},
+      "else": {"properties": {
+        "partition": {"enum": ["calibration", "holdout"]},
+        "signal": {"enum": ["flagged", "clear", "unknown"]}
+      }}
+    },
+    {
+      "if": {"properties": {"signal": {"const": "unknown"}}},
+      "then": {"properties": {"override": {"type": "null"}}}
+    }
+  ]
+}
