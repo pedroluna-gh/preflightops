@@ -36,6 +36,16 @@ def _error(raw: str | bytes, code: str, **limits: int) -> KubernetesManifestErro
     return captured.value
 
 
+def test_rejects_unsupported_tag_without_exposing_content() -> None:
+    error = _error(_manifest() + "value: !unregistered " + SECRET_MARKER, "invalid_yaml")
+    assert SECRET_MARKER not in str(error)
+
+
+def test_document_limit_is_checked_before_constructing_the_next_document() -> None:
+    raw = _manifest() + "---\nvalue: !unregistered second\n"
+    _error(raw, "too_many_documents", max_documents=1)
+
+
 def test_fixture_is_evaluated_per_object_and_field() -> None:
     findings = scan_kubernetes(FIXTURE.read_text(encoding="utf-8"))
     risky = [item for item in findings if item["object_ref"]["name"] == "incomplete-worker"]

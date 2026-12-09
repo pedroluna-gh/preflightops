@@ -399,15 +399,25 @@ def parse_kubernetes_manifests(
 
     documents: list[Any] = []
     try:
-        for index, document in enumerate(yaml.load_all(raw, Loader=_StrictSafeLoader)):
-            if index >= limits.max_documents:
-                _raise("too_many_documents", "$", "manifest exceeds the configured document limit")
-            _validate_graph(document, limits, index)
-            documents.append(document)
+        loader = _StrictSafeLoader(raw)
+        try:
+            while loader.check_data():
+                index = len(documents)
+                if index >= limits.max_documents:
+                    _raise(
+                        "too_many_documents", "$", "manifest exceeds the configured document limit"
+                    )
+                document = loader.get_data()
+                _validate_graph(document, limits, index)
+                documents.append(document)
+        finally:
+            loader.dispose()
     except KubernetesManifestError:
         raise
     except _LoaderViolation as exc:
         _raise(exc.code, "$", exc.safe_message)
+    except RecursionError:
+        _raise("max_depth_exceeded", "$", "manifest exceeds the supported nesting depth")
     except yaml.YAMLError:
         _raise("invalid_yaml", "$", "manifest is not valid YAML")
 

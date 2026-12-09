@@ -143,6 +143,13 @@ observation schema and a [post-pilot review template](PILOT_REVIEW_TEMPLATE.md).
 The protocol calls for human labels and observed outcomes before considering any
 change to deployment gates. Adoption and accuracy in the field await a real cohort.
 
+Stage 18 completed the [final maturity review](FINAL_MATURITY_REVIEW.md). The
+December 2026 assessment found reproducible engineering results. Field accuracy,
+sustained reliability, independent review and release evidence remain open.
+Participants can now [record a private observation](PILOT_RUNBOOK.md#registro-privado-por-cambio)
+in a personal installation. Each record pairs the initial recommendation with a
+blind human judgment and a seven-day follow-up.
+
 ## Future / under consideration
 
 - Policy-as-code approval workflows.

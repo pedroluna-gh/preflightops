@@ -28,6 +28,7 @@ from preflightops.integrations import (
 from preflightops.report import generate_json_report, generate_markdown_report
 from preflightops.risk_engine import SOURCE_ORDER, assess_risk
 from preflightops.ticket import generate_ticket_markdown
+from scripts.pilot_ui import render_pilot
 
 HAS_PANDAS = find_spec("pandas") is not None
 
@@ -271,6 +272,16 @@ def main() -> None:
 
     # ----- Header -----
     st.title("PreflightOps")
+    page = st.radio(
+        "Workspace",
+        ["Risk assessment", "Voluntary pilot"],
+        horizontal=True,
+        key="preflight_page",
+        label_visibility="collapsed",
+    )
+    if page == "Voluntary pilot":
+        render_pilot()
+        return
     st.subheader("Preflight checks for risky production changes")
     st.caption("Before production changes take off, check the operational risk.")
 
@@ -388,6 +399,10 @@ def main() -> None:
 
     st.divider()
 
+    st.caption(
+        "To participate with your own change, open Voluntary pilot before running this "
+        "assessment. You can evaluate the change there and keep the recommendation hidden."
+    )
     if st.button("Run Risk Assessment", type="primary", use_container_width=True):
         _run_assessment()
 

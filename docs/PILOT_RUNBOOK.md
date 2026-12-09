@@ -27,6 +27,37 @@ Invitar a quienes aporten cambios o etiquetas y explicar qué datos se recogen, 
 
 ## Instrumentación local
 
+### Registro privado por cambio
+
+El primer participante puede usar el piloto con un cambio propio autorizado. Antes de recoger datos, el custodio confirma el consentimiento, el estrato y la partición acordada. La evaluación habitual de un PR sigue siendo independiente de esa decisión. Quien quiera conocer el producto puede ejecutar sus ejemplos sin inscribirse.
+
+**Si usás la GitHub Action.** Conservá en privado el Assessment Contract v1 de la primera presentación. Cuando un paso anterior de tu workflow genera ese contrato, el parámetro `assessment-contract` de la Action permite usarlo para renderizar informes. El informe habitual de `json-report-path`, el informe renderizado de `assessment-report-json-path` y el estado verde del job son salidas distintas del contrato de entrada. Si sólo tenés esas salidas, registrá el caso con señal desconocida. Si el revisor ya vio un comentario o un informe con la recomendación, la etiqueta pierde el cegamiento: usá un revisor que no haya visto la señal o marcá `unknown`. Registrá la incidencia en la custodia privada. [Uso de la Action](GITHUB_ACTION.md) · [Contrato y migración](ASSESSMENT_CONTRACT_V1.md)
+
+**Desde la aplicación personal.** Usá una copia de `main` que incluya el registro. Creá una carpeta llamada `preflightops-private` en tu carpeta de usuario, fuera del proyecto. En Windows, comprobá en sus propiedades de seguridad quién tiene acceso. En macOS o Linux, creala con `mkdir -m 700 ~/preflightops-private` y usá la ruta física de la carpeta. Desde la raíz del proyecto, instalá las dependencias del piloto con `python -m pip install -e ".[app,test]"`. En PowerShell, indicá el archivo que se creará al admitir el primer caso:
+
+```powershell
+$env:PREFLIGHTOPS_PILOT_DB = Join-Path $env:USERPROFILE 'preflightops-private/pilot.sqlite3'
+python -m streamlit run app.py --server.address=127.0.0.1 --server.enableCORS=true --server.enableXsrfProtection=true
+```
+
+En macOS o Linux, configurá la ruta con `export PREFLIGHTOPS_PILOT_DB="$HOME/preflightops-private/pilot.sqlite3"` y usá el mismo comando de Streamlit. En la aplicación seleccioná **Voluntary pilot**. Podés calcular la primera evaluación con tus propios datos y la señal oculta, importar el contrato de la primera presentación o dejar la señal desconocida. El custodio opera esta sesión en su propio equipo. Conservá la clave opaca del caso en el índice privado y recogé la etiqueta fuera de la vista de los resultados. Si vos también revisás, hacelo antes de ver la recomendación. La base de datos y los extractos contienen datos privados incluso si los casos se identifican con claves aleatorias.
+
+**Desde la terminal.** El siguiente recorrido es una alternativa para el custodio. Usá la misma base y el contrato privado de la primera presentación. El ejemplo crea una clave de antemano para poder reintentar el ingreso con la misma clave. Elegí los valores reales del estrato y la partición antes de abrir el caso.
+
+```powershell
+$db = $env:PREFLIGHTOPS_PILOT_DB
+$contract = Join-Path (Split-Path $db) 'assessment-v1.json'
+$case = python -c "import uuid; print(uuid.uuid4().hex)"
+python -m scripts.pilot_observation --db $db open --case $case --consent-basis obtained_before_collection --source shadow --tier tier-2 --technology application --change-type deployment --partition calibration --assessment $contract
+```
+
+`$contract` es la ruta privada al Assessment Contract v1. Omití `--assessment` si falta el contrato. Para ensayar usá una base descartable, `--consent-basis synthetic_fixture` y datos sintéticos. El custodio conserva el vínculo entre la clave y el cambio real fuera del extracto. Un reintento del mismo cambio conserva la misma clave.
+
+1. **Juicio humano.** Antes de revelar la señal, el revisor responde si la evidencia previa al cambio bastaba para continuar. El custodio fija una vez `label $case --human-label ready`, `needs_review` o `unknown` conforme a la rúbrica. Todos los subcomandos llevan el prefijo `python -m scripts.pilot_observation --db $db`.
+2. **Ejecución.** En el momento del despliegue usá `deploy $case`. Si se canceló definitivamente, usá `not-deployed $case`. El seguimiento se cuenta desde el despliegue registrado. Un caso pendiente conserva `outcome=null`.
+3. **Resultado posterior.** Después de siete días completos, verificá las tres respuestas con evidencia privada. Usá `outcome $case --change-failed yes|no --unplanned-rollback yes|no --change-incident yes|no`, eligiendo un valor por campo. Una reversión no planificada o un incidente atribuible exige marcar fallo. Si se perdió el seguimiento de un cambio desplegado, usá `lost $case`.
+4. **Reevaluación o retiro.** Usá `export --output RUTA_NUEVA` para crear un extracto privado de casos reales en JSONL y validalo con el esquema que figura debajo. Primero cerrá las etiquetas que queden pendientes del conjunto que vas a exportar. Para exportar sólo ensayos, agregá `--synthetic-only`. La fila contiene la señal agrupada, la etiqueta y el resultado. La acción técnica exacta queda en la custodia privada. Ante retiro, usá `withdraw $case` y aplicá el acuerdo de borrado también a las copias y extractos previos.
+
 Una fila representa un cambio lógico. Usar el [esquema de observación v1](../schemas/pilot-observation-v1.schema.json), con `schema_version=pilot-observation-v1` y todos los campos presentes. Mantener las filas privadas. La marca `synthetic_fixture` identifica pruebas de formato y se excluye de todas las cifras de adopción. Las observaciones reales requieren `consent_basis=obtained_before_collection`.
 
 | Momento | Qué registrar y cómo |
