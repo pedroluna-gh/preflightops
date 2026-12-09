@@ -2,7 +2,7 @@
 
 > **Preflight checks for risky production changes.** Before production changes take off, check the operational risk. Use it during technical pre-CAB reviews to align on risk, rollback readiness, monitoring coverage, and implementation evidence before formal approval. 
 
-PreflightOps is a pre-deployment risk assessment tool for SRE, DevOps, and Platform Engineering teams. It turns a service catalog and a proposed change into a clear **0–100 risk score**, a **risk level** (`LOW` / `MEDIUM` / `HIGH` / `CRITICAL`), a plain-English recommendation, and an actionable list of the exact gaps to fix — *before* the change ships.
+PreflightOps is a **GitHub Action** for reviewing operational risk before deployment. Give it a service catalog and a proposed change. It returns a **0–100 risk score**, a **risk level** (`LOW` / `MEDIUM` / `HIGH` / `CRITICAL`), a technical recommendation and the gaps a reviewer can address before the change ships. The same engine is available as a CLI and a local Streamlit app.
 
 ## Try it in a pull request
 
@@ -16,14 +16,19 @@ PreflightOps is a pre-deployment risk assessment tool for SRE, DevOps, and Platf
     fail-on: critical
 ```
 
----
-
-
-It runs as a **Streamlit web app** for interactive reviews and as a **CLI / GitHub Action** for automated pull-request gates. No database, no login, no AI — the risk assessment runs entirely locally. Network access is limited to metadata-only PR filename discovery in the Action and explicit [ServiceNow / Jira integrations](#opt-in-push-straight-into-servicenow--jira).
+For an **observation-only** workflow, set `fail-on: none` so a risk level does not block the change. The [Action guide](docs/GITHUB_ACTION.md) includes the workflow setup. The Action can read PR filename metadata. Optional integrations can send ticket summaries to ServiceNow or Jira, or read evidence through the Zabbix and GCP Python providers.
 
 [![CI](https://github.com/pedroluna-gh/preflightops/actions/workflows/ci.yml/badge.svg)](https://github.com/pedroluna-gh/preflightops/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](#requirements)
+
+## Observe a change in the personal pilot
+
+The pilot runs alongside the usual human review. For each authorized change, the custodian records the first PreflightOps recommendation, collects the reviewer's judgment before disclosing that recommendation, and follows up seven full days after deployment to record any failure, unplanned rollback or change-related incident. Missing evidence stays unknown. A change awaiting follow-up has no measured outcome yet.
+
+In the web app, open the pilot option for instructions to start a private session on your computer. From the terminal, use `python -m scripts.pilot_observation --help` in a checkout of `main`. The recorder uses a private local SQLite file outside the checkout. The [pilot runbook](docs/PILOT_RUNBOOK.md#registro-privado-por-cambio) covers first use, the GitHub Action handoff, follow-up and withdrawal.
+
+The December 3, 2026 review reproduced **1,296 tests** with **87.71% coverage**. Field accuracy and adoption still need observations from real changes. The pilot provides evidence for human decisions. [Final maturity review](docs/FINAL_MATURITY_REVIEW.md) · [Project website](https://pedroluna-gh.github.io/preflightops/)
 
 ![PreflightOps web app](docs/screenshots/app-overview.png)
 
@@ -607,7 +612,7 @@ Contributions are welcome — bug reports, new risk rules, scanner signals, and 
 1. Fork the repo and create a feature branch.
 2. Make your change and **add or update tests** under `tests/`.
 3. Run `pytest` and make sure the full suite passes.
-4. Keep the project's constraints intact: **no database, no login, no AI, and an offline assessment core**. Network access is limited to explicit ServiceNow/Jira integrations and the Action's bounded GitHub PR filename discovery.
+4. Keep the assessment core offline, deterministic and independent of a database or login. Keep pilot storage local and optional. Scope network access to explicit integrations and the Action's bounded PR filename discovery.
 5. Open a pull request with a clear description of the change and the risk it addresses.
 
 New risk rules should be transparent and explainable: a stable rule id, a severity, a point value, and a human-readable description. Please open an issue first for larger changes so we can align on direction.
@@ -637,15 +642,11 @@ metadata from GitHub using the run-scoped token; disable it with
 
 ## Roadmap
 
-- Copy/paste ServiceNow/Jira-ready change ticket summary (`--ticket-output`) — **available now**
-- Opt-in ServiceNow API integration and Jira API integration (`--servicenow` / `--jira`), from the CLI, GitHub Action, and web app — **available now**
-- Configurable / custom ticket templates (`--ticket-template`) — **available now**
-- Compact GitHub PR comments and changed-file scanner inference — **available now**
-- Static HTML dashboard export (`--html-output`) — **available now**
-- Read-only Zabbix Python provider layered on the common evidence contract;
-  real-environment sandbox validation remains separate from offline tests
-- PagerDuty / Opsgenie incident-history connector
-- Policy-as-code approval workflows
+| Milestone | Where it stands |
+| --- | --- |
+| Assess and recover | Versioned evidence, bounded Terraform JSON and Kubernetes checks, policy packs, auditable reports, optional local telemetry and a tested offline recovery procedure are available on `main`. [Operations runbook](docs/OPERATIONS_RUNBOOK.md) |
+| Observe recommendations | The pilot has a private per-change recorder, a versioned anonymized export and criteria for measuring false alarms and missed risks. [Pilot runbook](docs/PILOT_RUNBOOK.md) |
+| Reevaluate | Compare the frozen recommendations with blind human judgments and observed outcomes. The next review also needs field reliability data, integration checks, independent review and release evidence. [Final review](docs/FINAL_MATURITY_REVIEW.md) · [Roadmap](docs/ROADMAP.md) |
 
 ## Suggested GitHub topics
 
