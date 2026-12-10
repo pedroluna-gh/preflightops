@@ -31,7 +31,7 @@ keywords = [
     "cloud-operations",
 ]
 dependencies = [
-    "cryptography>=45,<51",
+    "cryptography>=45,<52",
     "pyyaml>=6,<7",
 ]
 
