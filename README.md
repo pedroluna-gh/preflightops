@@ -1,12 +1,24 @@
 # PreflightOps
 
-> **Preflight checks for risky production changes.** Before production changes take off, check the operational risk. Use it during technical pre-CAB reviews to align on risk, rollback readiness, monitoring coverage, and implementation evidence before formal approval. 
+[![CI](https://github.com/pedroluna-gh/preflightops/actions/workflows/ci.yml/badge.svg)](https://github.com/pedroluna-gh/preflightops/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](#requirements)
 
-PreflightOps is a **GitHub Action** for reviewing operational risk before deployment. Give it a service catalog and a proposed change. It returns a **0–100 risk score**, a **risk level** (`LOW` / `MEDIUM` / `HIGH` / `CRITICAL`), a technical recommendation and the gaps a reviewer can address before the change ships. The same engine is available as a CLI and a local Streamlit app.
+**Review deployment risk in a pull request.** PreflightOps is a GitHub Action that checks service ownership, rollback plans, monitoring and validation. Add a Terraform plan or Kubernetes manifest to include infrastructure findings. Reviewers get a score from 0 to 100, the reasons behind it and the gaps to resolve before deployment.
+
+[GitHub Marketplace](https://github.com/marketplace/actions/preflightops) · [Try the demo](https://github.com/pedroluna-gh/preflightops-demo) · [Action guide](docs/GITHUB_ACTION.md) · [Project website](https://pedroluna-gh.github.io/preflightops/)
+
+**Marketplace release** · [v0.4.2](https://github.com/pedroluna-gh/preflightops/releases/tag/v0.4.2) · [Installation](https://github.com/pedroluna-gh/preflightops/blob/18accffd720483bb1fe31999002747845518dd16/README.md) · [Supported inputs](https://github.com/pedroluna-gh/preflightops/blob/18accffd720483bb1fe31999002747845518dd16/action.yml)
+
+**Evaluation build** · The examples and screenshots below show **0.5.0rc1**, pending release approval. The Action, CLI and local app share a risk engine. Deployment approval stays with your team.
+
+![PreflightOps 0.5.0rc1 results for the synthetic payments service. Critical risk of 100 out of 100, with findings grouped by service controls, change type, Terraform and Kubernetes.](docs/screenshots/risk-results.png)
+
+*Critical Risk Example in the local app.* The four categories contribute 355 points before the score is capped at 100. The six Kubernetes findings account for 85 points. [Reproduce this result](#quick-demo).
 
 ## Try it in a pull request
 
-Use the [read-only workflow](https://github.com/pedroluna-gh/preflightops/blob/e096492df33fd3decdc23fcc32cdc77d319dfbf3/.github/workflows/read-only-review.yml) on GitHub Cloud with synthetic or approved files. It evaluates explicit inputs and writes a short visible job summary. The pinned source is **0.5.0rc1**, an evaluation build pending release approval.
+The [read-only workflow](https://github.com/pedroluna-gh/preflightops/blob/e096492df33fd3decdc23fcc32cdc77d319dfbf3/.github/workflows/read-only-review.yml) runs on GitHub Cloud. Copy the [sample catalog](https://github.com/pedroluna-gh/preflightops-demo/blob/1cf3b5d8f728ea993cc71e6e0b898c944d4a8770/services.yaml) and [sample change](https://github.com/pedroluna-gh/preflightops-demo/blob/1cf3b5d8f728ea993cc71e6e0b898c944d4a8770/change.yaml) to the root of a test repository. Save the following as `.github/workflows/preflightops.yml` and open a pull request.
 
 ```yaml
 name: Advisory change review
@@ -21,54 +33,20 @@ jobs:
       change: change.yaml
 ```
 
-Use [the local package kit](docs/OFFLINE_INSTALL.md) for restricted networks. For a blinded study, use [private observation](docs/PILOT_RUNBOOK.md) in a custodian-controlled environment. A visible summary would disclose the recommendation before human review.
+Open the job summary to see the risk level, failed controls and recommendation. The job has read-only access, takes explicit paths and needs no integration secrets. A green check indicates that the assessment ran. The [full demo](https://github.com/pedroluna-gh/preflightops-demo/actions/runs/49110091751) also supplies Terraform and Kubernetes files.
 
-## Evaluate a fictional booking change
-
-From the [source used for the travel exercise](docs/TRAVEL_DEMO.md) with the runtime installed, run `python -m scripts.travel_demo`. Compare regional availability, a missing reservation confirmation and a staged rollout. The examples use synthetic data and require no access to live services. [Contribute a regression case](.github/ISSUE_TEMPLATE/synthetic-change.md).
-
-For your own trial, [prepare a change draft](docs/CHANGE_DRAFT.md), [check consumer readiness](docs/CONSUMER_INSTALL.md), then review [the observation protocol](docs/OBSERVATION_READINESS.md) before recording any data. Track [30-day technical completion](docs/RELIABILITY_WINDOW.md) separately from recommendation quality.
-
-[![CI](https://github.com/pedroluna-gh/preflightops/actions/workflows/ci.yml/badge.svg)](https://github.com/pedroluna-gh/preflightops/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](#requirements)
+| What you want to do | Where to start |
+| --- | --- |
+| Prepare a review from an existing service catalog | [Create a change draft](docs/CHANGE_DRAFT.md) |
+| Evaluate a fictional booking change | [Run the travel exercise](docs/TRAVEL_DEMO.md) with `python -m scripts.travel_demo` from the [evaluation source](#quick-demo) |
+| Install in a restricted network | [Verify the offline package kit](docs/OFFLINE_INSTALL.md) |
+| Record a first assessment without revealing the recommendation | [Prepare a private observation](docs/OBSERVATION_READINESS.md) |
 
 ## Observe a change in the personal pilot
 
-The pilot runs alongside the usual human review. For each authorized change, the custodian records the first PreflightOps recommendation, collects the reviewer's judgment before disclosing that recommendation, and follows up seven full days after deployment to record any failure, unplanned rollback or change-related incident. Missing evidence stays unknown. A change awaiting follow-up has no measured outcome yet.
+Open **Voluntary pilot** before running the assessment. The custodian records the first recommendation privately, collects a human judgment before revealing the result and follows up seven full days after deployment. Pending outcomes stay unknown. Keep visible summaries and live integrations disabled during this process.
 
-In the web app, open the pilot option for instructions to start a private session on your computer. From the terminal, use `python -m scripts.pilot_observation --help` in a checkout of `main`. The recorder uses a private local SQLite file outside the checkout. The [pilot runbook](docs/PILOT_RUNBOOK.md#registro-privado-por-cambio) covers first use, the GitHub Action handoff, follow-up and withdrawal.
-
-[Qualification of the evaluation build](https://github.com/pedroluna-gh/preflightops/pull/71) passed 16 checks. The [technical inventory](docs/LICENSE_INVENTORY.md) is ready for human review. Field reliability, independent adoption and accuracy still require authorized observations. [December 3 maturity review](docs/FINAL_MATURITY_REVIEW.md) · [Project website](https://pedroluna-gh.github.io/preflightops/)
-![PreflightOps web app](docs/screenshots/app-overview.png)
-
-## The problem
-
-Most production incidents are triggered by changes — deployments, configuration updates, and infrastructure edits.
-
-Teams invest heavily in CI/CD, Terraform, Kubernetes, and observability, yet the decision “is this change safe to ship?” is often still made through gut feel during a rushed review.
-
-Common gaps include:
-
-- Rollback plans that are missing, vague, or untested.
-- Critical services without clear runbooks or named owners.
-- Monitoring and post-deploy validation treated as afterthoughts.
-- Risky Terraform changes — IAM, destroy/delete actions, security groups — slipping through review.
-- Risky Kubernetes changes — exposed Secrets, missing probes, `replicas: 0` — reaching production too easily.
-
-PreflightOps makes that judgment explicit, consistent, and auditable.
-
-It encodes change-governance and production-readiness checks as transparent rules so every change receives the same operational scrutiny before it moves forward.
-
-In real production environments, many of the most valuable change conversations happen before the formal CAB meeting — during technical pre-CAB reviews, when engineering, SRE, DevOps, platform, and operations teams are still validating impact, rollback readiness, monitoring coverage, and deployment risk.
-
-PreflightOps is designed for that moment.
-
-It gives technical reviewers a structured way to identify missing evidence, surface risky infrastructure changes, align on service ownership, and generate a change summary that can support ServiceNow, Jira, CAB notes, or internal approval workflows.
-
-The goal is not to replace CAB, change leadership, or human judgment.
-
-The goal is to help teams enter formal change approval with better context, clearer risk signals, and fewer blind spots.
+The [pilot runbook](docs/PILOT_RUNBOOK.md#registro-privado-por-cambio) covers consent, local SQLite storage, withdrawal and follow-up. The [technical completion window](docs/RELIABILITY_WINDOW.md) measures reliability separately from accuracy. [Qualification results](https://github.com/pedroluna-gh/preflightops/pull/73#issuecomment-7672393981) cover synthetic tests. Field accuracy, independent adoption and [license review](docs/LICENSE_REVIEW.md) remain open.
 
 ## What it checks
 
@@ -88,19 +66,18 @@ The goal is to help teams enter formal change approval with better context, clea
 
 ## Quick demo
 
-Try it in under a minute without writing any YAML:
+For the local app and examples, download and extract the [evaluation source](https://github.com/pedroluna-gh/preflightops/archive/f73068afe70e7b6d728c097cda142a1c5b9a1fa5.zip). In a fresh Python environment, run these commands from the directory containing `app.py`.
 
 ```bash
-# 1. Install (with the web UI extras)
-pip install -e ".[app]"     # run from the preflightops/ directory
-
-# 2. Launch the web app
-streamlit run app.py
+python -m pip install -e ".[app]"
+python -m streamlit run app.py --server.address 127.0.0.1 --server.enableCORS true --server.enableXsrfProtection true
 ```
 
-Then in the browser: click **Low / High / Critical Risk Example** to load a ready-made scenario, hit **Run Risk Assessment**, and explore the score, the per-category breakdown, the triggered rules, and the downloadable Markdown / JSON reports. Edit the YAML to match your own change and re-run.
+Select **Risk assessment**, choose **Critical Risk Example** and click **Run Risk Assessment**. Inspect the score breakdown and triggered rules, then download the Markdown or JSON report. The bundled scenario uses fictional data.
 
-Prefer the terminal? Score one of the bundled examples directly:
+![PreflightOps 0.5.0rc1 showing Risk assessment and Voluntary pilot, the three sample scenarios, the service catalog and the Terraform plan.](docs/screenshots/app-overview.png)
+
+For a smaller CLI example, open a second terminal in the same directory and activate the same environment. Use the bundled checkout change. It produces **HIGH 80/100** with missing monitoring and validation plans.
 
 ```bash
 preflightops \
@@ -127,33 +104,15 @@ preflightops report render \
 See [`docs/AUDITABLE_REPORTS_V1.md`](docs/AUDITABLE_REPORTS_V1.md) for invariants,
 redaction, Automation Details, Action inputs, migration and rollback.
 
-![PreflightOps risk assessment results](docs/screenshots/risk-results.png)
-
 ## Installation
 
-Install PreflightOps and its `preflightops` CLI with a single command:
+For the CLI alone, install the pinned evaluation source in an isolated Python environment.
 
 ```bash
-pip install git+https://github.com/pedroluna-gh/preflightops.git@e096492df33fd3decdc23fcc32cdc77d319dfbf3
+python -m pip install "https://github.com/pedroluna-gh/preflightops/archive/e096492df33fd3decdc23fcc32cdc77d319dfbf3.zip"
 ```
 
-> Replace the URL with your own fork/repo. Once published to PyPI, this becomes `pip install preflightops`.
-
-To also run the Streamlit web UI, add the optional `app` extras:
-
-```bash
-pip install "preflightops[app] @ git+https://github.com/pedroluna-gh/preflightops.git@e096492df33fd3decdc23fcc32cdc77d319dfbf3"
-```
-
-### Develop from a clone
-
-```bash
-git clone https://github.com/pedroluna-gh/preflightops.git
-cd preflightops
-pip install -e ".[app]"      # editable install with the web UI extras
-```
-
-`requirements.txt` does this for you: `pip install -r requirements.txt`.
+The CLI package installs the engine and command. The [web app](#quick-demo), example inputs and pilot scripts require their source files. See [consumer installation and recovery](docs/CONSUMER_INSTALL.md) for pinned dependencies, independent verification and rollback.
 
 ### Requirements
 
@@ -165,11 +124,7 @@ pip install -e ".[app]"      # editable install with the web UI extras
 
 ### Web app
 
-```bash
-streamlit run app.py
-```
-
-Load an example, edit the **Service Catalog** and **Change Request** YAML, optionally paste a **Terraform plan** and a **Kubernetes manifest**, and click **Run Risk Assessment**. Download the result as Markdown or JSON.
+Follow the [local setup](#quick-demo). Choose a sample or supply approved inputs in **Risk assessment**. Use **Voluntary pilot** only after arranging private storage and consent.
 
 ### Command line
 
@@ -182,7 +137,6 @@ preflightops \
   --k8s examples/k8s-risk.yaml \
   --policy fintech \
   --monitors examples/monitors.yaml \
-  --changed-files changed-files.json \
   --output report.md \
   --json-output report.json \
   --html-output report.html \
@@ -191,11 +145,7 @@ preflightops \
 
 (The equivalent `python -m preflightops.cli ...` also works.)
 
-The CLI prints the score and level, writes Markdown plus optional JSON, static
-HTML, and compact GitHub-comment reports, and **exits with code `1` when the risk
-level is `CRITICAL`** (otherwise `0`) — so you can fail a pipeline on critical
-risk. A newline/JSON `--changed-files` manifest records PR scope and safely
-auto-loads unambiguous structured Terraform plans and Kubernetes manifests.
+This example intentionally returns exit code `1` for critical risk. A completed assessment below that threshold returns `0` under the default policy. Input errors return `2`. To include PR scope, supply your own local file with `--changed-files changed-files.json`. The CLI can load unambiguous structured plans and manifests from that list.
 
 Structured inputs, policy packs, and the secrets-free observability inventory
 are documented in [`docs/POLICY_AND_EVIDENCE.md`](docs/POLICY_AND_EVIDENCE.md).
@@ -260,13 +210,7 @@ shipped in `examples/`. Engineering quality gates run separately in
 The complete pull-request workflow for consuming repositories is documented in
 [`docs/GITHUB_ACTION.md`](docs/GITHUB_ACTION.md).
 
-The current [consumer demo](https://github.com/pedroluna-gh/preflightops-demo) exercises read-only review. A historical example is available in
-[`pedroluna-gh/preflightops-demo` PR #1](https://github.com/pedroluna-gh/preflightops-demo/pull/1).
-It shows `v0.3.0` detecting the changed Terraform/Kubernetes inputs, returning
-`HIGH 75/100`, publishing the grouped bot comment, uploading all report formats,
-and passing the configured `CRITICAL` gate.
-
-![PreflightOps v0.3.0 in a real pull request](docs/screenshots/preflightops-demo-pr.png)
+The [current consumer workflow](https://github.com/pedroluna-gh/preflightops-demo/blob/1cf3b5d8f728ea993cc71e6e0b898c944d4a8770/.github/workflows/preflightops.yml) evaluates four synthetic files. The checkout example produces **HIGH 75/100** with one failed control and a **REVIEW** recommendation. Pull requests get a read-only job summary. A separate [manual run](https://github.com/pedroluna-gh/preflightops-demo/actions/runs/49110091751) generates Markdown, JSON, HTML and a comment file for a day.
 
 Run the manual source workflow and choose a scenario to inspect the result in
 the job summary. It has only `contents: read`; it does not comment on pull
@@ -410,18 +354,7 @@ Basic Auth is excluded. See the
 [v2 runbook](docs/SERVICENOW_ENTERPRISE_RUNBOOK.md) and separate
 [sandbox procedure](docs/SERVICENOW_SANDBOX_VALIDATION.md).
 
-The protected reference workflow validates the request, renders a credential-free
-preview, and publishes only after the `servicenow-demo` GitHub Environment is
-approved:
-
-![Protected ServiceNow evidence workflow](docs/screenshots/servicenow-protected-workflow.png)
-
-The run summary makes the governance boundary explicit: PreflightOps enriches and
-verifies an existing test Change, but cannot write approval, assignment, schedule,
-workflow state, or closure fields. A second identical controlled run also verified
-idempotency and attachment deduplication.
-
-![ServiceNow publication guardrails](docs/screenshots/servicenow-publication-guardrails.png)
+The [protected reference workflow](.github/workflows/servicenow-demo.yml) validates the request and renders a credential-free preview. Publication requires an approved environment. The [historical workflow capture](docs/screenshots/servicenow-protected-workflow.png) and [guardrail summary](docs/screenshots/servicenow-publication-guardrails.png) document a controlled test with an existing change. Deployment approval stays with the change authority.
 
 ### Opt-in: push from the GitHub Action
 
@@ -450,8 +383,8 @@ update the existing record instead of creating duplicates.
 ### Opt-in: send from the web app
 
 The Streamlit app exposes the same opt-in integration. After running an
-assessment, the **Send to ServiceNow / Jira (live)** section lets you create or
-update a real ServiceNow `change_request` and/or Jira issue from the generated
+assessment, the **Send to ServiceNow / Jira (live)** section can update a real
+ServiceNow `change_request` or matching Jira issue from the generated
 summary. To prevent an accidental push to a production system, each send is
 gated behind a **Review before sending** step: expand it to see the target
 instance/base URL and the create-or-update action, tick the confirmation
@@ -465,7 +398,7 @@ no outbound network calls unless you opt in.
 
 ## Example output
 
-A `HIGH`-risk production deployment produces a report like this:
+Excerpt from the [checkout CLI example](#quick-demo) using the default policy. Production and service criticality contribute 45 points. Missing plans account for the remaining 35.
 
 ```markdown
 # PreflightOps Risk Report
@@ -483,6 +416,8 @@ Risk Level: HIGH
 Senior review recommended before deployment. Address missing controls before proceeding.
 
 ## Score Breakdown
+
+Inherent risk factors include critical-service (+25), production-change (+20).
 
 ### Service Controls — +80 pts (100%, 4 findings)
 
@@ -505,13 +440,13 @@ The JSON report (`--json-output`) contains the same data plus a grouped `score_b
 
 ## How scoring works
 
-PreflightOps sums the points from every triggered rule and scanner finding, capping the total at 100:
+PreflightOps sums the points from triggered rules and scanner findings and caps the total at 100. The default thresholds are shown below. A policy pack can change them.
 
 | Score   | Level      | What it means                                                        |
 | ------- | ---------- | ------------------------------------------------------------------- |
 | 0–30    | `LOW`      | Proceed with the normal deployment process.                         |
-| 31–60   | `MEDIUM`   | Proceed with caution; ensure owner review and post-deploy checks.   |
-| 61–80   | `HIGH`     | Senior review recommended; address missing controls first.          |
+| 31–60   | `MEDIUM`   | Proceed with caution and confirm owner review and post-deploy checks.   |
+| 61–80   | `HIGH`     | Seek senior review and address missing controls first.          |
 | 81–100  | `CRITICAL` | Block until rollback, monitoring, ownership, or validation gaps close. |
 
 Findings are grouped by source — **Service Controls**, **Change Type**, **Terraform**, and **Kubernetes** — so you can see exactly where the risk comes from.
@@ -625,12 +560,6 @@ network calls. An opted-in local pilot stores authorized records. The connected 
 | Assess and recover | Versioned evidence, bounded Terraform JSON and Kubernetes checks, policy packs, auditable reports, optional local telemetry and a tested offline recovery procedure are available on `main`. [Operations runbook](docs/OPERATIONS_RUNBOOK.md) |
 | Observe recommendations | The pilot has a private per-change recorder, a versioned anonymized export and criteria for measuring false alarms and missed risks. [Pilot runbook](docs/PILOT_RUNBOOK.md) |
 | Reevaluate | Compare the frozen recommendations with blind human judgments and observed outcomes. The next review also needs field reliability data, integration checks, independent review and release evidence. [Final review](docs/FINAL_MATURITY_REVIEW.md) · [Roadmap](docs/ROADMAP.md) |
-
-## Suggested GitHub topics
-
-When publishing, add topics like:
-
-`sre` · `devops` · `platform-engineering` · `site-reliability-engineering` · `change-management` · `risk-assessment` · `production-readiness` · `rollback` · `observability` · `terraform` · `kubernetes` · `ci-cd` · `pre-deployment` · `streamlit` · `python`
 
 ## License
 
