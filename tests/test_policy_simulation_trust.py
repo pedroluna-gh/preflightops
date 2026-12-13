@@ -39,6 +39,21 @@ def _simulation(tmp_path, *, active_candidate=False):
     return args
 
 
+def test_simulation_resolves_production_row_and_policy_before_scoring(tmp_path):
+    args = _simulation(tmp_path)
+    catalog = [
+        {"name": "checkout", "tier": "tier-3", "environment": "staging"},
+        {"name": "checkout", "tier": "tier-1", "environment": "production"},
+    ]
+    (tmp_path / "services.yaml").write_text(yaml.safe_dump({"services": catalog}), encoding="utf-8")
+    document = {"change": {"service": "checkout", "environment": "PROD"}}
+    (tmp_path / "change.yaml").write_text(yaml.safe_dump(document), encoding="utf-8")
+    assert cli.main(args) == 0
+    context = json.loads((tmp_path / "result.json").read_bytes())["context"]
+    assert context["environment"] == "production"
+    assert context["tier"] == "tier-1"
+
+
 @pytest.mark.parametrize("active_candidate", [False, True])
 def test_simulation_active_baseline_and_independent_candidate_keys(tmp_path, active_candidate):
     args = _simulation(tmp_path, active_candidate=active_candidate)

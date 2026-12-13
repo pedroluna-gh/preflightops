@@ -82,5 +82,8 @@ def test_risk_integration_preserves_scores_and_waiver_cannot_remove_stop(mode):
 
 
 def test_legacy_output_has_no_new_failure_handling():
-    result = assess_risk({"services": [{"name": "checkout"}]}, {"change": {"service": "checkout"}})
+    result = assess_risk(
+        {"services": [{"name": "checkout"}]},
+        {"change": {"service": "checkout", "environment": "production"}},
+    )
     assert "failure_handling" not in result["decision_record"]

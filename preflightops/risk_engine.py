@@ -14,6 +14,7 @@ from .policy import load_policy_pack, resolve_policy
 from .provider_aggregation import ProviderAggregate
 from .scanners import scan_kubernetes, scan_terraform, scan_terraform_json
 from .validators import (
+    canonical_environment,
     is_bad_rollback_plan,
     is_monitoring_plan_incomplete,
     is_validation_plan_valid,
@@ -112,7 +113,7 @@ def score_to_level(score: int, thresholds: dict | None = None) -> str:
     return "CRITICAL"
 
 
-def find_service(services, service_name):
+def find_service(services, service_name, environment=None):
     """Return the service dict matching ``service_name`` from a catalog.
 
     ``services`` is the parsed service-catalog document, expected to contain a
@@ -128,11 +129,27 @@ def find_service(services, service_name):
     if not isinstance(service_list, list):
         raise ValueError("'services' must be a list of service definitions.")
 
-    for service in service_list:
-        if isinstance(service, dict) and service.get("name") == service_name:
-            return service
-
-    raise ValueError(f"Service '{service_name}' was not found in the service catalog.")
+    named = [
+        item for item in service_list if isinstance(item, dict) and item.get("name") == service_name
+    ]
+    if not named:
+        raise ValueError(f"Service '{service_name}' was not found in the service catalog.")
+    if environment is None or (len(named) == 1 and "environment" not in named[0]):
+        matches = named
+    else:
+        target = canonical_environment(environment)
+        matches = [
+            item for item in named if canonical_environment(item.get("environment")) == target
+        ]
+    if not matches:
+        raise ValueError(
+            "No service catalog entry matches the change environment. Check both files."
+        )
+    if len(matches) != 1:
+        raise ValueError(
+            "Ambiguous service catalog. Provide one entry per service and environment."
+        )
+    return matches[0]
 
 
 def _is_empty(value) -> bool:
@@ -193,13 +210,12 @@ def assess_risk(
         raise ValueError("'change' must be a mapping of change request fields.")
 
     service_name = change.get("service")
-    if not service_name:
+    if not isinstance(service_name, str) or not service_name.strip():
         raise ValueError("Change request is missing a 'service' field.")
 
-    # Raises a clear error if the service is unknown.
-    service = find_service(services, service_name)
-
-    environment = change.get("environment", "")
+    environment = canonical_environment(change.get("environment"))
+    service = find_service(services, service_name, environment)
+    change = {**change, "environment": environment}
     change_type = change.get("change_type", "")
 
     triggered: list[dict] = []
@@ -217,7 +233,10 @@ def assess_risk(
         )
 
     # 2. critical-service
-    criticality = (service.get("criticality") or "").lower()
+    criticality = service.get("criticality") or ""
+    if not isinstance(criticality, str):
+        raise ValueError("Service criticality must be text.")
+    criticality = criticality.strip().lower()
     if criticality in ("high", "critical"):
         _rule(
             triggered,
@@ -281,7 +300,7 @@ def assess_risk(
         _rule(
             triggered,
             "missing-monitoring-plan",
-            "No monitoring plan defined",
+            "Monitoring plan needs two populated fields, such as a dashboard and an alert",
             "medium",
             20,
             SOURCE_SERVICE_CONTROLS,

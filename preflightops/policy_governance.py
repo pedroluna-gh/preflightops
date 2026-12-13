@@ -412,7 +412,14 @@ def validate_policy_bundle(
 
 
 def _matches(match: dict[str, list[str]], context: dict[str, str]) -> bool:
-    return all(str(context.get(field, "")).lower() in expected for field, expected in match.items())
+    for field, expected in match.items():
+        actual = str(context.get(field, "")).lower()
+        if field == "environment" and actual in {"prod", "production"}:
+            if not {"prod", "production"}.intersection(expected):
+                return False
+        elif actual not in expected:
+            return False
+    return True
 
 
 def resolve_policy_bundle(bundle: dict, context: dict[str, str]) -> dict:
@@ -773,22 +780,17 @@ def governance_cli(argv: list[str], *, parse_args=argparse.ArgumentParser.parse_
             print(f"Signed policy written to: {args.output}")
             return 0
         if args.command == "simulate":
-            from .risk_engine import assess_risk
+            from .risk_engine import assess_risk, find_service
+            from .validators import canonical_environment
 
             services = _load_document(args.services)
             change = _load_document(args.change)
             change_body = change.get("change", {})
             service_name = str(change_body.get("service", ""))
-            service = next(
-                (
-                    item
-                    for item in services.get("services", [])
-                    if isinstance(item, dict) and item.get("name") == service_name
-                ),
-                {},
-            )
+            environment = canonical_environment(change_body.get("environment"))
+            service = find_service(services, service_name, environment)
             context = {
-                "environment": str(change_body.get("environment", "")),
+                "environment": environment,
                 "tier": str(service.get("tier") or service.get("criticality") or ""),
                 "change_class": str(
                     change_body.get("change_class") or change_body.get("classification") or "normal"
