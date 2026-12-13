@@ -8,4 +8,4 @@
 
 - [x] 2.1 Actualizar documentación, migración, límites de privacidad y reversión.
 - [x] 2.2 Verificar OpenSpec, pruebas, cobertura, Ruff, mypy, distribución e instalación.
-- [ ] 2.3 Verificar CI y registrar evidencia antes de iniciar otra etapa.
+- [x] 2.3 Verificar CI y registrar evidencia antes de iniciar otra etapa.

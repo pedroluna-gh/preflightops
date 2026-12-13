@@ -1,6 +1,5 @@
 """Voluntary, single-operator Streamlit entry point for the local pilot."""
 
-import hashlib
 import json
 import os
 import sqlite3
@@ -11,8 +10,9 @@ from uuid import uuid4
 import streamlit as st
 import yaml
 
-from preflightops.assessment import AssessmentContext, adapt_legacy_assessment
+from preflightops.assessment_binding import build_bound_assessment
 from preflightops.bounded_input import validate_yaml_structure
+from preflightops.first_assessment import assessment_context
 from preflightops.risk_engine import assess_risk
 
 _LABELS = {
@@ -60,30 +60,26 @@ def _assessment(catalog: str, change: str, terraform: str, kubernetes: str):
             return None
         for raw in (catalog, change):
             validate_yaml_structure(raw)
-        result = assess_risk(yaml.safe_load(catalog), yaml.safe_load(change), terraform, kubernetes)
-        # The contract binds the derived technical summary only. Never fingerprint raw YAML.
-        summary = json.dumps(
-            [result["risk_level"], result["risk_score"], len(result["triggered_rules"])],
-            separators=(",", ":"),
-        ).encode("ascii")
-        run = uuid4().hex
-        return adapt_legacy_assessment(
+        change_doc = yaml.safe_load(change)
+        result = assess_risk(yaml.safe_load(catalog), change_doc, terraform, kubernetes)
+        # Never reuse the private case key or a ticket ID as an assessment alias.
+        alias = uuid4().hex
+        return build_bound_assessment(
             result,
-            change_id=run,
+            change_doc=change_doc,
+            change_id=alias,
             timestamp=datetime.now(UTC),
-            context=AssessmentContext(
-                actor_id="local-operator",
-                actor_type="human",
-                run_id=run,
-                run_attempt=1,
-                repository="not-provided",
-                pull_request=None,
-                commit="not-provided",
-                pipeline_name="streamlit-local",
-            ),
-            input_digests={"legacy-risk-summary": hashlib.sha256(summary).hexdigest()},
+            context=assessment_context(alias, None),
         )
-    except (ValueError, TypeError, KeyError, AttributeError, RecursionError, yaml.YAMLError):
+    except (
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        OverflowError,
+        RecursionError,
+        yaml.YAMLError,
+    ):
         return None
 
 
@@ -94,8 +90,8 @@ def _open_case(database, recorder):
         "or import the contract from that first run. The reviewer can judge the change privately."
     )
     st.caption(
-        "Your personal register keeps categories, the technical signal, your judgment and "
-        "follow-up. The catalog, change and contract are processed in memory. Keep the private "
+        "Your personal register keeps categories, the technical signal, optional measurements, "
+        "your judgment and follow-up. Inputs are processed in memory. Keep the private "
         "key to resume or withdraw. Agree on access and retention before enrolling."
     )
     if not st.checkbox(
@@ -112,6 +108,11 @@ def _open_case(database, recorder):
         catalog = change = terraform = kubernetes = ""
         upload = None
         if mode == "Evaluate my change here":
+            st.caption(
+                "Use an authorized change without secrets or personal data. The local contract "
+                "includes a digest of the parsed change. The register keeps neither the contract "
+                "nor its digests."
+            )
             catalog = st.text_area("Service catalog (YAML)", max_chars=250_000)
             change = st.text_area("Change request (YAML)", max_chars=250_000)
             with st.expander("Optional Terraform and Kubernetes inputs"):
@@ -139,6 +140,23 @@ def _open_case(database, recorder):
                 "Change type",
                 ["unknown", "deployment", "infrastructure", "configuration", "data", "other"],
             )
+        with st.expander("Optional measurements at first presentation"):
+            st.caption("Leave unmeasured values blank. Use zero only when verified.")
+            measurements = {
+                field: st.number_input(
+                    prompt, min_value=0, max_value=limit, value=None, step=1, key=f"pilot_{field}"
+                )
+                for field, prompt, limit in (
+                    ("pre_cab_minutes", "Preparation minutes, including waiting time", 525600),
+                    ("rework_count", "Requests for correction before formal review", 100),
+                    (
+                        "evidence_completeness_pct",
+                        "Applicable evidence verified (%, round down)",
+                        100,
+                    ),
+                    ("manual_fields_avoided", "Verified manual entries avoided", 1000),
+                )
+            }
         submitted = st.form_submit_button("Open private case")
     if submitted:
         assessment = (
@@ -160,6 +178,7 @@ def _open_case(database, recorder):
             change_type=change_type,
             assessment=assessment,
             case=case_key,
+            **measurements,
         )
         st.session_state["pilot_new_key"] = case
         st.session_state.pop("pilot_pending_key", None)
@@ -191,6 +210,12 @@ def _manage_case(database, recorder, new_key):
             blind = st.checkbox(
                 "I made this judgment before seeing the PreflightOps signal or the deployment outcome."
             )
+            rating = st.selectbox(
+                "How useful was the preparation for reviewing this change? (optional, 1–5)",
+                [1, 2, 3, 4, 5],
+                index=None,
+                key="pilot_reviewer_rating",
+            )
         elif action == "Follow-up" and event == "outcome":
             st.caption("Record all three observations for the same deployment.")
             indicators = [
@@ -213,7 +238,7 @@ def _manage_case(database, recorder, new_key):
         if label is None or (not blind and label != "unknown"):
             st.warning("Confirm a blind judgment or choose insufficient evidence.")
             return
-        recorder.label_observation(database, case, label)
+        recorder.label_observation(database, case, label, reviewer_rating=rating)
     elif action == "Follow-up":
         if event is None or (event == "outcome" and None in indicators):
             st.warning(

@@ -184,6 +184,9 @@ assessment, and gates the job on `fail-on`.
 | `evidence-data-classification` | no | `internal` | `public`, `internal`, `confidential`, or `restricted`. |
 | `html-output` | no | `""` | Optional dependency-free static HTML report path. |
 | `github-comment-output` | no | `preflightops-comment.md` | Compact PR comment Markdown path. |
+| `assessment-output` | no | empty | New private path for the first Assessment Contract v1. |
+| `assessment-change-id` | no | run alias | Opaque, non-sensitive change alias. |
+| `observe-only` | no | `false` | Isolate first observation and suppress risk outputs. |
 | `full-report-url` | no | current run | Optional HTTP(S) workflow/artifact link. |
 | `ticket-output` | no | `""` | Optional path to write a ServiceNow/Jira-ready change ticket summary. |
 | `ticket-template` | no | `""` | Optional path to a YAML or JSON ticket template. |
@@ -233,6 +236,33 @@ using a completed job as evidence of scanner coverage.
 For migration, remove placeholder paths or generate the files before this step.
 On rollback, restore the previous approved revision and verify input presence
 and scope independently until the coverage checks are restored.
+
+### First assessment and independent delivery
+
+On the development branch, `assessment-output` creates a new canonical
+Assessment Contract v1 from the assessment that produced `json-report-path`.
+The file must not exist and must be separate from every other output.
+`assessment-contract-path` points to it. Set `assessment-change-id` to an
+approved opaque alias or use the default GitHub run alias. The Action takes
+the repository, revision, workflow, run and attempt from GitHub. Use the
+CLI with `--governance-at` to replay at an explicit UTC instant.
+
+For a blind observation, set `observe-only: "true"` and `assessment-output`.
+Only the file path is emitted by the assessment step. Both LOW and CRITICAL
+finish successfully if recording succeeded. No risk, reports, PR summaries,
+signatures or ticket writes are emitted. A failed recording is an error.
+Use a private runner and restrict the file to the custodian. Keep the reviewer
+away from the input job logs and all artifacts until labeling is complete.
+Never upload this file as a public artifact. See the [pilot protocol](PILOT_RUNBOOK.md).
+
+For an ordinary review, the same output also supplies any requested assessment
+renderings and signed evidence. An imported `assessment-contract` remains
+available for rendering. Choose either import or generation. If signing a
+contract, its expected alias and run must match the actual evaluation.
+The Action rejects mixing live destinations with assessment handoff or
+signing. [Use distinct jobs for evaluation, signing and delivery](VERIFIED_DELIVERY.md).
+Revert by removing the new options and restoring the approved workflow. Never
+replace a previously recorded first observation.
 
 ### Authenticated evidence output
 
@@ -389,9 +419,10 @@ k8s.yaml        # optional
 
 ## Recommended workflow behavior
 
-For early adoption, use PreflightOps as an advisory comment first.
-
-After teams trust the scoring model, enable blocking behavior for `CRITICAL` risk.
+Start with private observations and a blinded human review. Use visible
+comments only after the cohort is closed and publication is authorized.
+Enforcement requires independent approval and evidence for each service
+and risk stratum under the [pilot protocol](PILOT_RUNBOOK.md).
 
 Recommended rollout:
 

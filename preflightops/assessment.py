@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 from ._version import __version__
 from .evidence import canonical_json
+from .governance_failure import evaluate_failure_modes
 from .monitoring import SCOPE_RECOMMENDATION, SCOPE_UNKNOWN
 
 ASSESSMENT_SCHEMA_VERSION = "1.0"
@@ -39,6 +40,14 @@ _CONFIDENCE_LEVELS = {"LOW", "MEDIUM", "HIGH"}
 _WAIVER_STATUSES = {"VERIFIED", "EXPIRED", "REJECTED"}
 _HUMAN_STATUSES = {"NOT_RECORDED", "RECORDED"}
 _HUMAN_DECISIONS = {"APPROVE", "REJECT", "DEFER"}
+_RISK_CONTEXT_SOURCES = {
+    "production-change": "Service Controls",
+    "critical-service": "Service Controls",
+    "database-change": "Change Type",
+    "infrastructure-change": "Change Type",
+    "network-change": "Change Type",
+    "security-change": "Change Type",
+}
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$")
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _INLINE_SECRET_RE = re.compile(
@@ -355,6 +364,48 @@ def _issue(code: str, control_id: str, message: str) -> dict[str, str]:
     return {"code": code, "control_id": control_id, "message": message}
 
 
+def legacy_risk_context(rule: Mapping[str, Any]) -> str | None:
+    """Identify only the engine's scored exposure factors, never a control status."""
+    name = rule.get("id")
+    points = rule.get("score")
+    if (
+        isinstance(name, str)
+        and name in _RISK_CONTEXT_SOURCES
+        and rule.get("source") == _RISK_CONTEXT_SOURCES[name]
+        and "status" not in rule
+        and type(points) is int
+        and points >= 0
+    ):
+        return f"{name} (+{points})"
+    return None
+
+
+def _legacy_summary(
+    action: str, level: str, statuses: set[str], text: str, risk_context: Sequence[str]
+) -> str:
+    """Align the risk-only guidance with the final, evidence-aware action."""
+    if action == "DO_NOT_PROCEED":
+        if text != SCOPE_RECOMMENDATION:
+            text = "Do not proceed. Resolve errors and collect the missing evidence."
+    elif action == "BLOCK":
+        text = "Keep the change blocked until risk is reduced and reassessed."
+    elif action == "REVIEW":
+        if "FAIL" not in statuses:
+            text = "The risk level requires senior review before deployment."
+        elif level == "HIGH":
+            text = "Resolve the failed controls and request senior review before deployment."
+        elif not text.lower().startswith("review "):
+            text = "Review and resolve the failed controls before deployment."
+    elif risk_context:
+        text = (
+            "No corrections identified by the evaluated controls. "
+            "Request service owner review and confirm post-deployment validation."
+        )
+    if risk_context:
+        text += " Risk context includes " + ", ".join(sorted(risk_context)) + "."
+    return text
+
+
 class TrustKernel:
     """Pure evaluator that creates one strictly validated Assessment Contract v1."""
 
@@ -376,6 +427,7 @@ class TrustKernel:
         source_contract: str = "native-assessment-v1",
         confidence_cap: int = 100,
         data_classification: str = "internal",
+        risk_context: Sequence[str] = (),
     ) -> dict[str, Any]:
         """Evaluate controls without network, clock, filesystem, or random state."""
 
@@ -538,6 +590,11 @@ class TrustKernel:
             verdict = "READY_FOR_HUMAN_REVIEW"
             action = "PROCEED_WITH_CAUTION" if level == "MEDIUM" else "PROCEED"
 
+        if source_contract == "risk-report-v1":
+            recommendation_summary = _legacy_summary(
+                action, level, control_statuses, recommendation_summary, risk_context
+            )
+
         waiver_records = sorted(
             (item.to_dict() for item in waivers), key=lambda item: item["waiver_id"]
         )
@@ -617,6 +674,7 @@ def _legacy_instances(
         findings,
         key=lambda item: (
             item[1].evidence_sha256,
+            item[1].status,
             _clean_text(item[1].summary, "legacy control summary"),
         ),
     ):
@@ -671,6 +729,47 @@ def _legacy_waivers(
     return tuple(records)
 
 
+def _governance_failure(
+    result: Mapping[str, Any], policy: Mapping[str, Any], evaluated_at: dt.datetime
+) -> ControlObservation | None:
+    """Project an actual v2 policy failure without treating continuation as a pass."""
+    decision = result.get("decision_record", {})
+    if not isinstance(decision, Mapping):
+        raise AssessmentContractError("legacy decision_record must be an object.")
+    if "failure_handling" not in decision:
+        return None
+    handling = decision["failure_handling"]
+    modes = policy.get("failure_modes")
+    if not isinstance(handling, Mapping) or not isinstance(modes, Mapping):
+        raise AssessmentContractError("Invalid legacy failure_handling.")
+    try:
+        expected = evaluate_failure_modes(modes, (item["type"] for item in handling["failures"]))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise AssessmentContractError("Invalid legacy failure_handling.") from exc
+    if (
+        handling != expected
+        or handling["blocking"] is not expected["blocking"]
+        or handling["automatic_approval"] is not False
+    ):
+        raise AssessmentContractError("Inconsistent legacy failure_handling.")
+    if expected["disposition"] == "none":
+        return None
+    return ControlObservation(
+        control_id="legacy:policy-disposition",
+        status="ERROR" if expected["blocking"] else "UNKNOWN",
+        summary=(
+            "Policy requires processing to stop."
+            if expected["blocking"]
+            else "Policy permits informational reporting only."
+        ),
+        source="legacy-policy",
+        collected_at=evaluated_at,
+        valid_until=None,
+        evidence_sha256=_semantic_digest(expected),
+        evidence_kind="governance-failure-v1",
+    )
+
+
 def adapt_legacy_assessment(
     legacy_result: Mapping[str, Any],
     *,
@@ -714,12 +813,17 @@ def adapt_legacy_assessment(
 
     inputs = tuple(InputDigest(name=name, sha256=digest) for name, digest in input_digests.items())
     findings: list[tuple[str, ControlObservation]] = []
+    risk_context = []
     triggered = legacy_result.get("triggered_rules", [])
     if not isinstance(triggered, list):
         raise AssessmentContractError("legacy triggered_rules must be a list.")
     for index, rule in enumerate(triggered):
         if not isinstance(rule, Mapping):
             raise AssessmentContractError("legacy triggered_rules entries must be objects.")
+        exposure = legacy_risk_context(rule)
+        if exposure is not None:
+            risk_context.append(exposure)
+            continue
         rule_name = rule.get("id") or f"finding-{index + 1}"
         evidence_projection = {
             "id": str(rule_name),
@@ -730,9 +834,15 @@ def adapt_legacy_assessment(
             if isinstance(rule.get("waiver_ids"), list)
             else [],
         }
+        rule_status = str(rule.get("status", "")).upper()
+        status: ControlStatus = "FAIL"
+        if rule_status == "ERROR":
+            status = "ERROR"
+        elif rule_name == SCOPE_UNKNOWN or rule_status == "UNKNOWN":
+            status = "UNKNOWN"
         finding = ControlObservation(
             control_id=_slug_identifier(rule_name, prefix="legacy:rule:"),
-            status="UNKNOWN" if rule_name == SCOPE_UNKNOWN else "FAIL",
+            status=status,
             summary=str(rule.get("description") or "Legacy risk rule reported a finding."),
             source=str(rule.get("source") or "legacy-risk-engine"),
             collected_at=evaluated_at,
@@ -760,10 +870,13 @@ def adapt_legacy_assessment(
         findings.append((item, finding))
 
     observations, rule_ids = _legacy_instances(findings)
+    governance = _governance_failure(legacy_result, policy_data, evaluated_at)
+    if governance is not None:
+        observations.append(governance)
     monitoring = legacy_result.get("monitor_validation")
     if isinstance(monitoring, Mapping):
         monitor_status = str(monitoring.get("status") or "unknown").upper()
-        status: ControlStatus = (
+        status = (
             "PASS"
             if monitor_status == "PASS"
             else "FAIL"
@@ -854,6 +967,7 @@ def adapt_legacy_assessment(
         human_decision=human_decision,
         source_contract="risk-report-v1",
         confidence_cap=min(80, confidence_cap),
+        risk_context=risk_context,
     )
 
 

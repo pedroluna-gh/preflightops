@@ -26,6 +26,7 @@ carries the same risk rationale as the offline summary.
 import base64
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -256,7 +257,9 @@ def push_to_servicenow(
 # ---------------------------------------------------------------------------
 # Jira
 # ---------------------------------------------------------------------------
-def push_to_jira(base_url, result, change_doc=None, ticket_markdown=None, env=None):
+def push_to_jira(
+    base_url, result, change_doc=None, ticket_markdown=None, env=None, *, expected_key=None
+):
     """Create or update a Jira issue from the risk result.
 
     Parameters
@@ -279,6 +282,8 @@ def push_to_jira(base_url, result, change_doc=None, ticket_markdown=None, env=No
     base_url = (base_url or "").rstrip("/")
     if not base_url:
         raise IntegrationError("Jira base URL is required (e.g. https://example.atlassian.net).")
+    if not re.fullmatch(r"https://[A-Za-z0-9.-]+(?::[0-9]+)?", base_url):
+        raise IntegrationError("Jira requires a trusted HTTPS origin.")
 
     email = env.get(JIRA_EMAIL_ENV)
     token = env.get(JIRA_API_TOKEN_ENV)
@@ -292,6 +297,8 @@ def push_to_jira(base_url, result, change_doc=None, ticket_markdown=None, env=No
         raise IntegrationError(
             f"Jira integration requires the {JIRA_PROJECT_ENV} environment variable."
         )
+    if not re.fullmatch(r"[A-Z][A-Z0-9_]*", project):
+        raise IntegrationError("Jira project key is invalid.")
 
     headers = {
         "Authorization": _basic_auth_header(email, token),
@@ -308,22 +315,48 @@ def push_to_jira(base_url, result, change_doc=None, ticket_markdown=None, env=No
 
     # The correlation id is stored as a label so a re-run finds and updates the
     # same issue instead of creating a duplicate.
-    jql = f'project = "{project}" AND labels = "{corr}" ORDER BY created DESC'
-    search_query = urllib.parse.urlencode({"jql": jql, "maxResults": "1"})
-    _, found = _http_request(f"{base_url}/rest/api/2/search?{search_query}", "GET", headers)
-    issues = found.get("issues") or []
+    jql = f'project = "{project}" AND labels = "{corr}"'
+    search_query = urllib.parse.urlencode(
+        {"jql": jql, "maxResults": "2", "fields": "key,summary,description"}
+    )
+    _, found = _http_request(f"{base_url}/rest/api/2/search/jql?{search_query}", "GET", headers)
+    issues = found.get("issues")
+    if (
+        not isinstance(issues, list)
+        or len(issues) > 1
+        or found.get("nextPageToken")
+        or found.get("isLast", True) is not True
+    ):
+        raise IntegrationError("Jira search is incomplete or ambiguous. Reconcile before retrying.")
 
     if issues:
-        key = issues[0].get("key")
+        item = issues[0]
+        key = item.get("key") if isinstance(item, dict) else None
+        if (
+            not isinstance(key, str)
+            or not re.fullmatch(rf"{project}-[1-9][0-9]*", key)
+            or (expected_key is not None and key != expected_key)
+        ):
+            raise IntegrationError("Jira search did not resolve the expected issue.")
         update_fields = {"summary": summary, "description": ticket_markdown}
-        _http_request(
-            f"{base_url}/rest/api/2/issue/{key}",
-            "PUT",
-            headers,
-            {"fields": update_fields},
-        )
-        action = "updated"
+        existing = item.get("fields", {})
+        if not isinstance(existing, dict):
+            raise IntegrationError("Jira returned invalid issue fields.")
+        action = "unchanged"
+        if any(existing.get(k) != v for k, v in update_fields.items()):
+            _http_request(
+                f"{base_url}/rest/api/2/issue/{key}",
+                "PUT",
+                headers,
+                {"fields": update_fields},
+            )
+            action = "updated"
     else:
+        if expected_key is not None or env.get("JIRA_ALLOW_CREATE") != "true":
+            raise IntegrationError(
+                "No unique Jira issue found. Reconcile the search result before creation. "
+                "Only an explicit JIRA_ALLOW_CREATE=true permits a new issue."
+            )
         create_fields = {
             "project": {"key": project},
             "issuetype": {"name": issue_type},
@@ -335,6 +368,8 @@ def push_to_jira(base_url, result, change_doc=None, ticket_markdown=None, env=No
             f"{base_url}/rest/api/2/issue", "POST", headers, {"fields": create_fields}
         )
         key = data.get("key")
+        if not isinstance(key, str) or not re.fullmatch(rf"{project}-[1-9][0-9]*", key):
+            raise IntegrationError("Unconfirmed Jira creation. Reconcile before retrying.")
         action = "created"
 
     return {

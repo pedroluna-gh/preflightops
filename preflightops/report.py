@@ -7,6 +7,7 @@ import json
 from urllib.parse import urlparse
 
 from ._version import __version__
+from .assessment import legacy_risk_context
 from .risk_engine import SOURCE_ORDER
 
 _RISK_ICONS = {
@@ -87,6 +88,11 @@ def _safe_report_url(value: object) -> str | None:
     return candidate.replace("(", "%28").replace(")", "%29")
 
 
+def _exposure_note(triggered: list) -> str:
+    factors = sorted(factor for rule in triggered if (factor := legacy_risk_context(rule)))
+    return "Inherent risk factors include " + ", ".join(factors) + "." if factors else ""
+
+
 def _top_actions(result: dict, limit: int = 3) -> list[str]:
     """Derive a short, deterministic action list for reviewers."""
     actions: list[str] = []
@@ -105,6 +111,8 @@ def _top_actions(result: dict, limit: int = 3) -> list[str]:
         reverse=True,
     )
     for finding in findings:
+        if legacy_risk_context(finding):
+            continue
         action = f"Review {finding.get('source', 'finding')}: {finding.get('description', '')}."
         if action not in actions:
             actions.append(action)
@@ -144,6 +152,8 @@ def generate_markdown_report(result: dict) -> str:
     lines.append("")
     triggered = result.get("triggered_rules", [])
     if triggered:
+        if note := _exposure_note(triggered):
+            lines.extend([note, ""])
         breakdown = _score_breakdown(triggered)
         for group in breakdown:
             findings = group["count"]
@@ -233,9 +243,10 @@ def generate_github_comment(result: dict, full_report_url: str | None = None) ->
         "",
         f"**Decision guidance:** {_markdown_cell(result.get('recommendation', ''))}",
         "",
-        "### Top actions",
-        "",
     ]
+    if note := _exposure_note(triggered):
+        lines.extend([note, ""])
+    lines.extend(["### Top actions", ""])
 
     actions = _top_actions(result)
     if actions:
@@ -312,6 +323,8 @@ def generate_html_report(result: dict, full_report_url: str | None = None) -> st
     policy = result.get("policy_pack", {})
     groups = _group_by_source(triggered)
 
+    note = _exposure_note(triggered)
+    context_html = f"<p>{esc(note)}</p>" if note else ""
     action_items = "".join(f"<li>{esc(action)}</li>" for action in _top_actions(result))
     if not action_items:
         action_items = "<li>No additional remediation is required by the active policy.</li>"
@@ -385,7 +398,7 @@ def generate_html_report(result: dict, full_report_url: str | None = None) -> st
       <div class="metric"><span class="muted">Findings</span><strong>{len(triggered)}</strong></div>
     </div>
   </header>
-  <section class="panel"><h2>Decision guidance</h2><p>{esc(result.get("recommendation", ""))}</p><h3>Top actions</h3><ol>{action_items}</ol>{report_link}</section>
+  <section class="panel"><h2>Decision guidance</h2><p>{esc(result.get("recommendation", ""))}</p>{context_html}<h3>Top actions</h3><ol>{action_items}</ol>{report_link}</section>
   <h2>Findings by source</h2>
   {"".join(finding_sections)}
   <section class="panel"><h2>Control and evidence readiness</h2><div class="summary">

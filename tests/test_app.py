@@ -472,12 +472,14 @@ class TestSendHelpers:
     def test_send_to_jira_pushes_when_configured(self, monkeypatch):
         fake = _FakeHttp(
             {
-                ("GET", "/rest/api/2/search"): (200, {"issues": []}),
+                ("GET", "/rest/api/2/search/jql?"): (200, {"issues": [], "isLast": True}),
                 ("POST", "/rest/api/2/issue"): (201, {"key": "OPS-42"}),
             }
         )
         monkeypatch.setattr(integrations, "_http_request", fake)
-        info = app._send_to_jira(_result(), _change(), None, env=JIRA_ENV)
+        info = app._send_to_jira(
+            _result(), _change(), None, env={**JIRA_ENV, "JIRA_ALLOW_CREATE": "true"}
+        )
         assert info["system"] == "jira"
         assert info["action"] == "created"
         assert info["key"] == "OPS-42"

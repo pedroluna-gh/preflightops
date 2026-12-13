@@ -31,7 +31,9 @@ Invitar a quienes aporten cambios o etiquetas y explicar qué datos se recogen, 
 
 El primer participante puede usar el piloto con un cambio propio autorizado. Antes de recoger datos, el custodio confirma el consentimiento, el estrato y la partición acordada. La evaluación habitual de un PR sigue siendo independiente de esa decisión. Quien quiera conocer el producto puede ejecutar sus ejemplos sin inscribirse.
 
-**Si usás la GitHub Action.** Conservá en privado el Assessment Contract v1 de la primera presentación. Cuando un paso anterior de tu workflow genera ese contrato, el parámetro `assessment-contract` de la Action permite usarlo para renderizar informes. El informe habitual de `json-report-path`, el informe renderizado de `assessment-report-json-path` y el estado verde del job son salidas distintas del contrato de entrada. Si sólo tenés esas salidas, registrá el caso con señal desconocida. Si el revisor ya vio un comentario o un informe con la recomendación, la etiqueta pierde el cegamiento: usá un revisor que no haya visto la señal o marcá `unknown`. Registrá la incidencia en la custodia privada. [Uso de la Action](GITHUB_ACTION.md) · [Contrato y migración](ASSESSMENT_CONTRACT_V1.md)
+**Si usás la GitHub Action.** La versión de desarrollo admite `assessment-output` en una ruta privada nueva y `observe-only: "true"` para registrar la primera presentación sin publicar su recomendación. El custodio obtiene el contrato por la ruta `assessment-contract-path` y lo importa en el registro privado. No se inscribe a nadie automáticamente. Restringí el runner, sus logs y los archivos al custodio. Conservá sólo el primer intento, aunque existan reejecuciones. Si el revisor vio la señal, elegí otro que no la haya visto o marcá `unknown`. El JSON habitual, un informe renderizado y una ejecución verde siguen siendo insuficientes para reconstruir la señal inicial. [Uso de la Action](GITHUB_ACTION.md) · [Contrato y migración](ASSESSMENT_CONTRACT_V1.md)
+
+En la terminal usá `preflightops --services services.yaml --change change.yaml --assessment-output RUTA_PRIVADA_NUEVA --assessment-change-id ALIAS_OPACO --observe-only`. Un código 0 confirma la escritura sin comunicar el riesgo. Para repetir la evaluación con contexto congelado, indicá una fecha RFC 3339 en `--governance-at` y una ruta distinta. No uses tickets, nombres ni identificadores personales como alias.
 
 **Desde la aplicación personal.** Usá una copia de `main` que incluya el registro. Creá una carpeta llamada `preflightops-private` en tu carpeta de usuario, fuera del proyecto. En Windows, comprobá en sus propiedades de seguridad quién tiene acceso. En macOS o Linux, creala con `mkdir -m 700 ~/preflightops-private` y usá la ruta física de la carpeta. Desde la raíz del proyecto, instalá las dependencias del piloto con `python -m pip install -e ".[app,test]"`. En PowerShell, indicá el archivo que se creará al admitir el primer caso:
 
@@ -104,6 +106,30 @@ print(f"filas={total} invalidas={invalid}")
 sys.exit(2 if not total else int(invalid > 0))
 '@ | python - './privado/observaciones.jsonl'
 ```
+
+## Medición local por cohorte
+
+Al abrir el caso, el formulario **Optional measurements at first presentation** permite anotar minutos de preparación, solicitudes de corrección, porcentaje de evidencia completa y entradas manuales evitadas. La revisión ciega incluye una valoración opcional de 1 a 5. Dejá en blanco lo que no mediste. La terminal admite los mismos valores mediante `open --pre-cab-minutes`, `--rework-count`, `--evidence-completeness-pct`, `--manual-fields-avoided` y `label --reviewer-rating`. La interfaz de revisión conserva oculta la señal.
+
+Tras cerrar las etiquetas, el custodio puede consultar una sola cohorte por vez desde una consola privada. Los ejemplos usan la variable `$db` definida arriba. El segundo supone diez minutos de atención por falsa alerta. Acordá ese supuesto y el presupuesto de atención antes de medir.
+
+```powershell
+python -m scripts.pilot_observation --db $db metrics --cohort baseline
+python -m scripts.pilot_observation --db $db metrics --cohort calibration --minutes-per-false-alert 10
+```
+
+Usá `--cohort holdout` sólo tras congelar la política y la rúbrica. Por defecto se incluyen exclusivamente los registros con consentimiento previo de la cohorte elegida. Agregá `--synthetic-only` para ensayar con datos ficticios separados. Si queda una etiqueta sin sellar en la selección, la consulta falla sin mostrar resultados. El retiro elimina la observación de consultas posteriores.
+
+El comando muestra JSON agregado en la consola. Lee fases y resultados directamente del registro SQLite y conserva intacto el formato de exportación JSONL v1. No muestra claves, fechas, acciones individuales ni datos del cambio. Las siguientes reglas permiten interpretar el resumen.
+
+| Sección | Interpretación |
+| --- | --- |
+| `accuracy` | En observación, matriz completa de señal y etiqueta, dos clases de abstenciones y cobertura de pares concluyentes. PPV = TP / (TP + FP). Falsas alertas por 100 cambios concluyentes = 100 × FP / (TP + FP + TN + FN). Mostrar ambas cifras junto a la cobertura para detectar exclusiones. FPR y FNR incluyen el límite superior unilateral de Wilson al 95 %. |
+| `estimated_false_alert_minutes` | FP × minutos supuestos por falsa alerta. Queda en `null` sin supuesto explícito o sin pares concluyentes. Es una estimación de esfuerzo de revisión adicional. El ahorro real requiere una evaluación separada con señal visible y tiempos medidos. |
+| `followup` | Separa despliegue sin confirmar, no desplegados, desplegados con seguimiento pendiente, perdidos y completos. Cobertura = completos / (pendientes + perdidos + completos). Fallos, reversiones e incidentes usan como denominador sólo los completos. |
+| `measurements` | Muestra cuántos registros tienen cada medición. El p95 usa rango entero superior. La completitud se calcula sobre valores medidos y sobre admitidos. Conciliá aparte los elegibles fuera del registro y las invitaciones efectivas para medir representatividad y tasa de respuesta. |
+
+Una tasa con denominador cero tiene porcentaje `null`. `suppressed: true` indica protección de privacidad. Se oculta la cohorte si tiene menos de cinco casos y se omiten secciones enteras cuando una celda no vacía, su complemento o una combinación de resultados tiene entre uno y cuatro casos. No difundas cortes sucesivos que permitan reconstruir observaciones por diferencia. Reservá todo resumen al custodio hasta la revisión y autorización de divulgación. El comando no toma decisiones de aprobación.
 
 ## Especificación del panel
 

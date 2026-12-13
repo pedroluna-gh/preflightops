@@ -27,6 +27,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from ._version import __version__
+from .bounded_input import load_yaml
 
 PAYLOAD_TYPE = "application/vnd.in-toto+json"
 PREDICATE_TYPE = "https://preflightops.dev/attestations/evidence/v2"
@@ -204,6 +205,84 @@ def _named_input_digests(inputs: Mapping[str, bytes] | None) -> list[dict[str, A
     return records
 
 
+def _bound_claims(
+    inputs: Mapping[str, bytes],
+    *,
+    change_id: str | None,
+    full_report_url: str | None,
+    include_automation_details: bool,
+    provenance: Mapping[str, Any],
+    generated: dt.datetime,
+    assessment: Mapping[str, Any] | None = None,
+    change_doc: Mapping[str, Any] | None = None,
+    now: dt.datetime | None = None,
+    max_age_seconds: int | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Rebuild the supplied artifacts before signing or accepting a signed set."""
+    from .assessment_binding import bound_artifacts, change_input_digest, verify_assessment_binding
+    from .first_assessment import assessment_alias, assessment_context
+
+    if not change_id:
+        raise EvidenceError("Bound evidence requires an expected change ID.")
+    try:
+        contract = bound_artifacts(
+            inputs,
+            full_report_url=full_report_url,
+            include_automation_details=include_automation_details,
+        )
+        github = None
+        if provenance:
+            github = {
+                "GITHUB_REPOSITORY": provenance["repository"],
+                "GITHUB_SHA": provenance["commit"],
+                "GITHUB_WORKFLOW": provenance["workflow"],
+                "GITHUB_RUN_ID": provenance["run_id"],
+                "GITHUB_RUN_ATTEMPT": provenance["run_attempt"],
+            }
+        context = assessment_context(assessment_alias(change_id), github)
+        if contract["context"] != context.to_dict() or contract["change_id"] != change_id:
+            raise EvidenceError("Assessment identity differs from the intended execution.")
+        if assessment is not None:
+            if change_doc is None:
+                raise EvidenceError("Bound evidence requires the evaluated change document.")
+            verify_assessment_binding(
+                contract, assessment, change_doc=change_doc, change_id=change_id, context=context
+            )
+        issued = _parse_timestamp(contract["timestamp"])
+        if not issued <= generated < issued + dt.timedelta(hours=24):
+            raise EvidenceError("Assessment is outside the signing window.")
+        if now is not None and (
+            max_age_seconds is None
+            or not 0 <= (now - issued).total_seconds() <= max_age_seconds
+            or now >= issued + dt.timedelta(hours=24)
+        ):
+            raise EvidenceError("Assessment is outside the verification window.")
+        digests = {item["name"]: item["hash"]["value"] for item in contract["inputs"]}
+        if len(contract["inputs"]) != 2 or set(digests) != {"risk-report-v1", "change"}:
+            raise EvidenceError("Missing change or risk report binding.")
+        if "change" in inputs and change_input_digest(inputs["change"]) != digests["change"]:
+            raise EvidenceError("Detached change differs from the assessed document.")
+        risk = contract["scores"]["risk"]
+        claims = {
+            "assessment_id": contract["assessment_id"],
+            "risk_report_sha256": digests["risk-report-v1"],
+            "change_sha256": digests["change"],
+            "risk_level": risk["level"],
+            "risk_score": risk["value"],
+            "verdict": contract["verdict"],
+        }
+        policy = contract["policy"]
+        return claims, {
+            "name": policy["name"],
+            "version": policy["version"],
+            "digest": {"sha256": policy["hash"]["value"]},
+        }
+    except EvidenceError:
+        raise
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError) as exc:
+        raise EvidenceError("Assessment binding or rendered output is invalid.") from exc
+
+
 def build_statement_v2(
     assessment: Mapping[str, Any],
     change_doc: Any = None,
@@ -214,8 +293,13 @@ def build_statement_v2(
     data_classification: str = "internal",
     generated_at: dt.datetime | None = None,
     env: Mapping[str, str] | None = None,
+    expected_change_id: str | None = None,
+    full_report_url: str | None = None,
+    include_automation_details: bool = True,
 ) -> dict[str, Any]:
     """Build the unsigned Evidence Contract v2 in-toto Statement."""
+
+    from .assessment_binding import CONTRACT_INPUT, REPORT_INPUTS
 
     if data_classification not in {"public", "internal", "confidential", "restricted"}:
         raise EvidenceError("Unsupported data classification.")
@@ -226,11 +310,42 @@ def build_statement_v2(
     configured_policy = redact_evidence(
         dict(policy or assessment.get("policy_pack") or {"name": "unknown", "version": "unknown"})
     )
-    policy_digest = sha256_digest(canonical_json(configured_policy))
+    issued = _timestamp(generated_at)
+    policy_record = {
+        "name": str(configured_policy.get("name") or "unknown"),
+        "version": str(configured_policy.get("version") or "unknown"),
+        "digest": {"sha256": sha256_digest(canonical_json(configured_policy))},
+    }
+    supplied = inputs or {}
+    bound = (
+        expected_change_id is not None
+        or CONTRACT_INPUT in supplied
+        or bool(REPORT_INPUTS.intersection(supplied))
+    )
+    if bound:
+        if policy is not None:
+            raise EvidenceError("Use the resolved assessment policy for bound evidence.")
+        if any(change.get(k) != assessment.get(k) for k in ("service", "environment")):
+            raise EvidenceError("Change and risk report target different service scopes.")
+        safe_assessment, policy_record = _bound_claims(
+            supplied,
+            change_id=expected_change_id,
+            full_report_url=full_report_url,
+            include_automation_details=include_automation_details,
+            provenance=source,
+            generated=_parse_timestamp(issued),
+            assessment=assessment,
+            change_doc=change_doc,
+        )
+        change = {"id": expected_change_id}
+        source.pop("actor", None)
+        source.pop("run_url", None)
     assessment_digest = sha256_digest(canonical_json(safe_assessment))
     input_records = _named_input_digests(inputs)
-    service = str(assessment.get("service") or change.get("service") or "")
-    target_environment = str(assessment.get("environment") or change.get("environment") or "")
+    service = "" if bound else str(assessment.get("service") or change.get("service") or "")
+    target_environment = (
+        "" if bound else str(assessment.get("environment") or change.get("environment") or "")
+    )
     repository = str(source.get("repository") or "unknown-repository")
     commit = str(source.get("commit") or "unknown-commit")
     statement = {
@@ -244,7 +359,7 @@ def build_statement_v2(
         "predicateType": PREDICATE_TYPE,
         "predicate": {
             "schema_version": "2.0",
-            "generated_at": _timestamp(generated_at),
+            "generated_at": issued,
             "producer": {"name": "PreflightOps", "version": __version__},
             "organization": str(source.get("organization") or ""),
             "context": {
@@ -256,11 +371,7 @@ def build_statement_v2(
                 "change_id": str(change.get("id") or ""),
             },
             "provenance": source,
-            "policy": {
-                "name": str(configured_policy.get("name") or "unknown"),
-                "version": str(configured_policy.get("version") or "unknown"),
-                "digest": {"sha256": policy_digest},
-            },
+            "policy": policy_record,
             "inputs": input_records,
             "assessment": safe_assessment,
             "assessment_digest": {"sha256": assessment_digest},
@@ -315,6 +426,9 @@ def generate_evidence_v2(
     data_classification: str = "internal",
     generated_at: dt.datetime | None = None,
     env: Mapping[str, str] | None = None,
+    expected_change_id: str | None = None,
+    full_report_url: str | None = None,
+    include_automation_details: bool = True,
 ) -> dict[str, Any]:
     statement = build_statement_v2(
         assessment,
@@ -325,6 +439,9 @@ def generate_evidence_v2(
         data_classification=data_classification,
         generated_at=generated_at,
         env=env,
+        expected_change_id=expected_change_id,
+        full_report_url=full_report_url,
+        include_automation_details=include_automation_details,
     )
     return sign_statement(statement, private_key)
 
@@ -356,11 +473,18 @@ def verify_evidence_v2(
     expected_repository: str | None = None,
     expected_commit: str | None = None,
     expected_workflow: str | None = None,
+    expected_run_id: str | None = None,
+    expected_run_attempt: int | None = None,
+    expected_change_id: str | None = None,
+    full_report_url: str | None = None,
+    include_automation_details: bool = True,
     expected_inputs: Mapping[str, bytes] | None = None,
     max_age_seconds: int | None = None,
     now: dt.datetime | None = None,
 ) -> dict[str, Any]:
     """Verify signature, integrity, trust pins, execution identity, and age."""
+
+    from .assessment_binding import CONTRACT_INPUT, REPORT_INPUTS
 
     checks: dict[str, bool] = {}
     errors: list[str] = []
@@ -425,9 +549,12 @@ def verify_evidence_v2(
             ("repository_identity", expected_repository, context.get("repository")),
             ("commit_identity", expected_commit, context.get("commit")),
             ("workflow_identity", expected_workflow, provenance.get("workflow")),
+            ("run_identity", expected_run_id, provenance.get("run_id")),
+            ("run_attempt", expected_run_attempt, provenance.get("run_attempt")),
+            ("change_identity", expected_change_id, context.get("change_id")),
         ):
             if expected is not None:
-                checks[check_name] = str(actual or "") == expected
+                checks[check_name] = str(actual or "") == str(expected)
                 if not checks[check_name]:
                     errors.append(f"{check_name.replace('_', ' ').title()} mismatch.")
         input_records = predicate.get("inputs")
@@ -436,11 +563,26 @@ def verify_evidence_v2(
             for record in (input_records if isinstance(input_records, list) else [])
             if isinstance(record, Mapping) and isinstance(record.get("digest"), Mapping)
         }
+        if len(recorded_inputs) != len(input_records):
+            raise EvidenceError("Ambiguous or malformed evidence input records.")
         for name, content in sorted((expected_inputs or {}).items()):
             check_name = f"input:{name}"
             checks[check_name] = recorded_inputs.get(name) == sha256_digest(content)
             if not checks[check_name]:
                 errors.append(f"Input digest mismatch for {name!r}.")
+        bound_names = REPORT_INPUTS | {CONTRACT_INPUT}
+        supplied = expected_inputs or {}
+        bound = (
+            expected_change_id is not None
+            or bool(bound_names.intersection(recorded_inputs))
+            or bool(bound_names.intersection(supplied))
+        )
+        if bound:
+            checks["assessment_binding"] = False
+            if max_age_seconds is None:
+                raise EvidenceError("Bound evidence requires an explicit maximum age.")
+            if not bound_names.intersection(recorded_inputs).issubset(supplied):
+                raise EvidenceError("Supply the signed contract and every signed rendering.")
         if max_age_seconds is not None:
             if max_age_seconds < 0:
                 raise EvidenceError("max_age_seconds cannot be negative.")
@@ -452,6 +594,37 @@ def verify_evidence_v2(
             checks["freshness"] = -300 <= age <= max_age_seconds
             if not checks["freshness"]:
                 errors.append("Evidence is outside the accepted freshness window.")
+            if bound:
+                claims, pinned_policy = _bound_claims(
+                    supplied,
+                    change_id=expected_change_id,
+                    full_report_url=full_report_url,
+                    include_automation_details=include_automation_details,
+                    provenance=provenance,
+                    generated=generated,
+                    now=current,
+                    max_age_seconds=max_age_seconds,
+                )
+                checks["assessment_binding"] = (
+                    CONTRACT_INPUT in recorded_inputs
+                    and assessment == claims
+                    and policy_record == pinned_policy
+                    and context.get("repository")
+                    == provenance.get("repository", "unknown-repository")
+                    and context.get("commit") == provenance.get("commit", "unknown-commit")
+                    and statement["subject"]
+                    == [
+                        {
+                            "name": f"preflightops-assessment:{context['repository']}@{context['commit']}",
+                            "digest": {"sha256": digest},
+                        }
+                    ]
+                    and isinstance(predicate.get("governance"), Mapping)
+                    and predicate["governance"].get("changes_workflow_state") is False
+                    and predicate["governance"].get("grants_approval") is False
+                )
+                if not checks["assessment_binding"]:
+                    errors.append("Evidence is inconsistent with the assessment contract.")
     except InvalidSignature:
         checks["signature"] = False
         errors.append("Evidence signature is invalid.")
@@ -532,14 +705,26 @@ def evidence_cli(argv: Sequence[str], *, parse_args=argparse.ArgumentParser.pars
     verify.add_argument("--expected-repository", default=None)
     verify.add_argument("--expected-commit", default=None)
     verify.add_argument("--expected-workflow", default=None)
+    verify.add_argument("--expected-run-id", default=None)
+    verify.add_argument("--expected-run-attempt", type=int, default=None)
     verify.add_argument("--expected-input", action="append", default=[], metavar="NAME=PATH")
     verify.add_argument("--max-age-seconds", type=int, default=None)
+    for command in (generate, verify):
+        command.add_argument("--expected-change-id", help="Opaque bound assessment change ID.")
+        command.add_argument("--full-report-url", help="URL used to render signed summaries.")
+        command.add_argument("--without-automation-details", action="store_true")
 
     args = parse_args(parser, list(argv))
     try:
         if args.evidence_command == "generate":
             assessment = _load_document(args.assessment)
-            change = _load_document(args.change)
+            if args.expected_change_id is not None:
+                try:
+                    change = load_yaml(args.change)
+                except (ValueError, OSError, OverflowError):
+                    raise EvidenceError("Invalid or unreadable change document.") from None
+            else:
+                change = _load_document(args.change)
             policy = _load_document(args.policy) if args.policy else None
             if not isinstance(assessment, Mapping):
                 raise EvidenceError("Assessment must be a JSON object.")
@@ -552,6 +737,9 @@ def evidence_cli(argv: Sequence[str], *, parse_args=argparse.ArgumentParser.pars
                 policy=policy,
                 inputs=_named_paths(args.input),
                 data_classification=args.classification,
+                expected_change_id=args.expected_change_id,
+                full_report_url=args.full_report_url,
+                include_automation_details=not args.without_automation_details,
             )
             _write_json(args.output, envelope)
             if args.legacy_output:
@@ -572,6 +760,11 @@ def evidence_cli(argv: Sequence[str], *, parse_args=argparse.ArgumentParser.pars
             expected_repository=args.expected_repository,
             expected_commit=args.expected_commit,
             expected_workflow=args.expected_workflow,
+            expected_run_id=args.expected_run_id,
+            expected_run_attempt=args.expected_run_attempt,
+            expected_change_id=args.expected_change_id,
+            full_report_url=args.full_report_url,
+            include_automation_details=not args.without_automation_details,
             expected_inputs=_named_paths(args.expected_input),
             max_age_seconds=args.max_age_seconds,
         )
