@@ -630,6 +630,10 @@ def _render_integrations(result, change_doc, ticket_markdown, env=None) -> None:
             )
 
     with col_jira:
+        st.caption(
+            "Jira requires one correlated issue. Creation needs JIRA_ALLOW_CREATE=true. "
+            "After an uncertain response, reconcile the issue before retrying."
+        )
         if jira_missing:
             st.caption("Jira not configured. Set: " + ", ".join(jira_missing))
         else:

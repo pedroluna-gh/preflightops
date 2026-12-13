@@ -73,6 +73,100 @@ Exit codes are `0` for verified evidence, `3` for a cryptographic/trust-policy
 rejection, and `2` for invalid input, key or file handling. The result file is
 machine-readable when verification reaches a verdict.
 
+## Bind the first assessment and its reports
+
+An optional profile binds Assessment Contract v1 and the reviewed renderings
+to one evaluation using the existing v2 named input digests. The following
+example uses a single GitHub Actions run with protected execution metadata.
+Separate the unsigned evaluation, protected signer and independent verifier.
+Keep the original run metadata when those jobs exchange files. Use a new
+opaque alias per logical change and separate private directories per run.
+
+```bash
+# Evaluate and render without ITSM credentials or signing keys.
+preflightops --services services.yaml --change change.yaml \
+  --output risk.md --json-output risk.json --assessment-output first.json \
+  --assessment-change-id "$CHANGE_ALIAS" --assessment-github-context
+preflightops report render --assessment first.json \
+  --json-output assessment-report.json --ticket-summary-output summary.md
+
+# In the protected signing job, supply the key only to this command.
+preflightops evidence generate --assessment risk.json --change change.yaml \
+  --expected-change-id "$CHANGE_ALIAS" --input assessment-contract=first.json \
+  --input assessment-report-json=assessment-report.json \
+  --input assessment-ticket-summary=summary.md --output signed.json
+
+# Use pins from a trusted control plane, independent of these files.
+preflightops evidence verify --evidence signed.json --public-key trusted.pem \
+  --expected-repository "$GITHUB_REPOSITORY" --expected-commit "$GITHUB_SHA" \
+  --expected-workflow "$GITHUB_WORKFLOW" --expected-run-id "$GITHUB_RUN_ID" \
+  --expected-run-attempt "$GITHUB_RUN_ATTEMPT" --expected-change-id "$CHANGE_ALIAS" \
+  --trusted-policy-digest "$APPROVED_POLICY_DIGEST" --max-age-seconds 3600 \
+  --expected-input assessment-contract=first.json \
+  --expected-input assessment-report-json=assessment-report.json \
+  --expected-input assessment-ticket-summary=summary.md --output verified.json
+```
+
+The signer rebuilds the first contract from the authorized change, risk
+metadata, resolved policy and run identity. The risk projection includes
+service, environment, change type, scores, rule metadata, explicit rule
+statuses and missing controls. It excludes business impact, resource
+descriptions and raw plans. Explicit `ERROR` and `UNKNOWN` remain
+indeterminate, including on rules that normally describe exposure.
+
+The contract's separate `change` input is SHA-256 over the complete parsed
+change document encoded as compact, sorted-key UTF-8 JSON. Use bounded,
+JSON-compatible YAML with string keys and finite numbers. Comments and
+mapping order do not affect the digest. Changing even a note or the
+original ID invalidates the binding, including for two changes with the
+same service, environment and score. The risk JSON produced alongside
+`--assessment-output` includes the resulting `assessment_id`. Ordinary
+legacy invocations remain unchanged. The signer checks this ID when present.
+
+Supply the evaluated document to the signer via `--change`. To pin the
+exact source bytes too, add `--input change=change.yaml` at signing and
+`--expected-input change=change.yaml` at verification. Each supplied
+detached change must also match the contract's canonical digest. A verifier
+without the document can validate the signed digest against the contract
+but cannot independently compare it with a local file. Keep the original
+document private and outside pilot records. Use only approved non-sensitive
+inputs. A digest can correlate records and does not conceal guessable data.
+The opaque alias is an additional identity check and cannot prove authorship.
+
+The following reserved names select the binding profile. Supply the
+canonical `assessment-contract` and every signed rendering to the verifier.
+For local use, omit `--assessment-github-context` outside GitHub Actions.
+Local evidence cannot satisfy CI identity pins.
+
+| Named input | Required bytes |
+| --- | --- |
+| `assessment-contract` | Canonical Assessment Contract v1, including its final LF |
+| `assessment-report-json` | Canonical Assessment Report v1 |
+| `assessment-report-markdown` | Full Markdown report |
+| `assessment-pr-summary` | PR summary |
+| `assessment-ticket-summary` | Ticket summary |
+
+Each rendering must match a fresh render of the same contract. Use default
+rendering limits. Repeat any `--full-report-url` and
+`--without-automation-details` options at signing and verification. In this
+profile the signed policy digest is the resolved `policy_pack.digest` from
+the engine. Omit `--policy` at signing and use `--input policy=policy.yaml`
+for an additional approved file digest. The signed predicate carries the
+assessment ID, change hash, risk projection hash, risk level, score and verdict. The
+service and environment strings are left empty. The original change ID and
+full reports remain outside the envelope.
+
+Both operations require `--expected-change-id`. Verification also requires
+`--max-age-seconds`. The age limit applies to the original assessment and
+the signature. A new signature cannot extend the 24-hour binding window.
+Before any external delivery, require a current verification of the exact
+bytes to publish, verify the authorized destination separately and retain
+the human decision boundary. Reject missing or swapped files, unknown keys,
+expired results and mismatched pins. Never reuse a previous verification
+file when a command fails. For rollback, stop delivery and retain the
+original evidence under the approved retention policy. The ordinary v2
+profile remains available for unbound assessments.
+
 ## Signed content
 
 The predicate includes organization, repository, commit, ref, workflow, run,

@@ -16,7 +16,7 @@ PreflightOps is a **GitHub Action** for reviewing operational risk before deploy
     fail-on: critical
 ```
 
-For an **observation-only** workflow, set `fail-on: none` so a risk level does not block the change. The [Action guide](docs/GITHUB_ACTION.md) includes the workflow setup. The Action can read PR filename metadata. Optional integrations can send ticket summaries to ServiceNow or Jira, or read evidence through the Zabbix and GCP Python providers.
+For visible advisory feedback, set `fail-on: none`. Reviewers can still see risk. For a blinded pilot with the new [first assessment](docs/GITHUB_ACTION.md#first-assessment-and-independent-delivery), use `observe-only: "true"` with a private `assessment-output`, disable automatic detection and keep the runner and results accessible only to the custodian. Optional integrations remain off.
 
 [![CI](https://github.com/pedroluna-gh/preflightops/actions/workflows/ci.yml/badge.svg)](https://github.com/pedroluna-gh/preflightops/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -96,11 +96,14 @@ Prefer the terminal? Score one of the bundled examples directly:
 preflightops \
   --services examples/services-high-risk.yaml \
   --change examples/change-high-risk.yaml \
-  --output report.md
+  --output report.md --json-output risk.json \
+  --assessment-output assessment-v1.json --assessment-change-id sample-001
 ```
 
-Render an existing Assessment Contract v1 into additive auditable outputs without
-network calls or replacing legacy reports:
+Use a new alias and destination for each first assessment. Only fingerprint
+approved, non-sensitive inputs. The contract records evidence coverage, exposure
+and the technical recommendation. The reviewer retains the decision.
+Render this contract locally alongside the existing risk reports.
 
 ```bash
 preflightops report render \
@@ -345,15 +348,16 @@ preflightops \
   --jira https://example.atlassian.net
 ```
 
-This **creates or updates** a ServiceNow `change_request` and/or a Jira issue
-using the generated change summary as the record body. A second run for the same
-change updates the existing record instead of creating a duplicate (a
-deterministic correlation id is stored on the record). Set `JIRA_ISSUE_TYPE` to
-override the default issue type (`Task`).
+The legacy ServiceNow path can create or update a `change_request`. The development
+version of the Jira Cloud path looks up one issue by project and correlation label.
+It stops on ambiguous or incomplete results. Creation requires the additional
+opt-in `JIRA_ALLOW_CREATE=true`. Check for a previous delivery before enabling
+creation because indexing can lag a successful write. Set `JIRA_ISSUE_TYPE` to
+override the default issue type (`Task`). Keep creation disabled for retries.
 
 Before any live push, PreflightOps prints the target instance/base URL, the
-deterministic correlation id, and that a matching record is updated if it exists
-(otherwise created), then asks for an explicit confirmation — so a typo or a
+deterministic correlation id and intended operation, then asks for an explicit
+confirmation so a typo or a
 copy-pasted command never silently reaches a production change-management system.
 Pass `--yes` (alias `--assume-yes`) to skip the prompt for CI/automation. When
 there is no interactive terminal and `--yes` was not given, the push is skipped

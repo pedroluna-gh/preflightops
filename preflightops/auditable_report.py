@@ -24,6 +24,10 @@ REPORT_REDACTION_PROFILE = "preflightops-report-redaction-v1"
 
 _CONTROL_STATUSES = ("PASS", "FAIL", "UNKNOWN", "ERROR")
 _FRESHNESS = ("FRESH", "STALE", "UNKNOWN")
+_CONFIDENCE_NOTE = (
+    "Confidence measures technical evidence coverage. "
+    "The legacy adapter caps it at 80/100. Deployment success probability is unmeasured."
+)
 _SECRET_ASSIGNMENT_RE = re.compile(
     r"(?i)\b(password|passwd|secret|token|authorization|cookie|api[-_ ]?key)"
     r"\s*[:=]\s*([^\s,;]+)"
@@ -616,6 +620,8 @@ def render_assessment_markdown_v1(report: Mapping[str, Any]) -> str:
         f"| Confidence | **{_md(confidence['level'])}** — {_md(confidence['value'])}/100 |",
         f"| Human decision | **{_md(human['status'])}** — authority: {_md(human['authority'])} |",
         "",
+        _CONFIDENCE_NOTE,
+        "",
         "## Top blockers",
         "",
     ]
@@ -751,6 +757,10 @@ def render_pr_summary_v1(report: Mapping[str, Any], full_report_url: str | None 
         f"**{_md(confidence['level'])} {confidence['value']}/100**",
         "",
         f"Human decision: **{_md(decision['human_decision']['status'])}**",
+        "",
+        _CONFIDENCE_NOTE,
+        "",
+        _md(recommendation["summary"]),
     ]
     if safe_link:
         lines.extend(["", f"[Open the full assessment report]({safe_link})"])
@@ -807,6 +817,8 @@ def render_ticket_summary_v1(report: Mapping[str, Any], full_report_url: str | N
         f"- Risk: **{_md(report['scores']['risk']['level'])} {report['scores']['risk']['value']}/100**",
         f"- Confidence: **{_md(report['scores']['confidence']['level'])} {report['scores']['confidence']['value']}/100**",
         f"- Verdict: **{_md(decision['verdict'])}**",
+        "",
+        _CONFIDENCE_NOTE,
         "",
         "## Blockers and indeterminate controls",
         "",

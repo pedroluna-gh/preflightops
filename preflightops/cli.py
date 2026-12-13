@@ -41,7 +41,9 @@ from .changed_files import (
     load_auto_scanner_inputs,
     load_changed_files,
 )
+from .delivery import deliver_cli
 from .evidence import evidence_cli
+from .first_assessment import configure_first_assessment, record_first, validate_options
 from .integrations import (
     IntegrationError,
     correlation_id,
@@ -92,6 +94,9 @@ def _confirm_push(system, target, corr, assume_yes, change_reference=None):
     if change_reference:
         print(f"  Existing change: {change_reference}")
         print("  The existing record is enriched; a missing record fails closed.")
+    elif system == "Jira":
+        print("  A single matching issue is updated if it exists and the summary changed.")
+        print("  Multiple matches stop delivery. Creation requires JIRA_ALLOW_CREATE=true.")
     else:
         print("  A matching record is updated if it exists, otherwise a new one is created.")
     if assume_yes:
@@ -227,6 +232,8 @@ def _main(
     argv=None, *, observation: dict | None = None, parse_args=argparse.ArgumentParser.parse_args
 ) -> int:
     effective_argv = list(sys.argv[1:] if argv is None else argv)
+    if effective_argv[:1] == ["deliver"]:
+        return deliver_cli(effective_argv[1:], parse_args=parse_args)
     if effective_argv[:1] == ["evidence"]:
         return evidence_cli(effective_argv[1:], parse_args=parse_args)
     if effective_argv[:1] == ["policy"]:
@@ -317,7 +324,8 @@ def _main(
         default=".",
         help="Checkout root used to resolve paths from --changed-files (default: current directory).",
     )
-    parser.add_argument("--output", default="report.md", help="Where to write the Markdown report")
+    configure_first_assessment(parser)
+    parser.add_argument("--output", help="Markdown destination (default report.md).")
     parser.add_argument(
         "--json-output",
         default=None,
@@ -434,6 +442,9 @@ def _main(
         parser.error("spell --telemetry-output and --correlation-id in full")
 
     try:
+        validate_options(args, observation is not None)
+        if args.output is None:
+            args.output = "report.md"
         governance_at = governance_time(args.governance_at)
         if args.governance_at and (args.jira or (args.servicenow and not args.servicenow_dry_run)):
             raise ValueError("Historical governance replay cannot perform live integrations.")
@@ -469,7 +480,12 @@ def _main(
             raise ValueError("An explicit monitor inventory must not be empty.")
         policy = load_policy_pack(args.policy, public_key=args.policy_public_key, at=governance_at)
     except (OSError, yaml.YAMLError, json.JSONDecodeError, ValueError, RecursionError) as exc:
-        print(f"Error loading input files: {exc}", file=sys.stderr)
+        message = (
+            "Private assessment unavailable."
+            if args.observe_only
+            else f"Error loading input files: {exc}"
+        )
+        print(message, file=sys.stderr)
         return 2
 
     try:
@@ -521,8 +537,25 @@ def _main(
             }
             result["change_scope"] = changed_scope
     except ValueError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        print(
+            "Private assessment unavailable." if args.observe_only else f"Error: {exc}",
+            file=sys.stderr,
+        )
         return 2
+
+    if args.assessment_output:
+        try:
+            assessment_id = record_first(result, args, governance_at, change_doc=change)
+        except (OSError, ValueError, TypeError, OverflowError) as exc:
+            if args.observe_only:
+                print("Private assessment unavailable.", file=sys.stderr)
+            else:
+                print(f"Assessment output error: {exc}", file=sys.stderr)
+            return 2
+        if args.observe_only:
+            return 0
+        if observation is not None:
+            observation["assessment_id"] = assessment_id
 
     report = generate_markdown_report(result)
 
@@ -727,6 +760,10 @@ def main(argv=None) -> int:
     ) -> argparse.Namespace:
         nonlocal handle
         parsed = parser.parse_args(arguments)
+        if getattr(parsed, "observe_only", False):
+            raise OperationsError("Observation and telemetry must be separate.")
+        if hasattr(parsed, "assessment_output") and parsed.output is None:
+            parsed.output = "report.md"
         # The command parser resolves abbreviations, repeated flags and implicit destinations.
         for name, path in vars(parsed).items():
             if path and (name == "output" or name.endswith("_output")):

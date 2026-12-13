@@ -201,6 +201,9 @@ def test_import_and_retries_without_disclosing_or_replacing_the_signal(
 
 
 def test_assessment_projection_ignores_unrelated_private_text():
+    from preflightops.assessment_binding import verify_assessment_binding
+    from preflightops.first_assessment import assessment_context
+    from preflightops.risk_engine import assess_risk
     from scripts.pilot_ui import _assessment
 
     services = yaml.safe_dump(sample_data.LOW_RISK_SERVICES)
@@ -208,4 +211,45 @@ def test_assessment_projection_ignores_unrelated_private_text():
     first = _assessment(services, change, "", "")
     other = _assessment(services + "\n# Private note unique to this presentation", change, "", "")
     assert first["inputs"] == other["inputs"]
-    assert [item["name"] for item in first["inputs"]] == ["legacy-risk-summary"]
+    assert {item["name"] for item in first["inputs"]} == {"risk-report-v1", "change"}
+    alias = first["change_id"]
+    assert alias != other["change_id"] and alias != sample_data.LOW_RISK_CHANGE["change"]["id"]
+    context = assessment_context(alias, None)
+    assert first["context"] == context.to_dict()
+    verify_assessment_binding(
+        first,
+        assess_risk(sample_data.LOW_RISK_SERVICES, sample_data.LOW_RISK_CHANGE),
+        change_doc=sample_data.LOW_RISK_CHANGE,
+        change_id=alias,
+        context=context,
+    )
+
+
+def test_private_change_digest_stays_in_memory_and_does_not_leak_notes(private_database):
+    from scripts.pilot_ui import _assessment
+
+    services = yaml.safe_dump(sample_data.LOW_RISK_SERVICES)
+    change = yaml.safe_dump(sample_data.LOW_RISK_CHANGE)
+    contract = _assessment(services, change + "  note: private-synthetic-note\n", "", "")
+    assert contract and "private-synthetic-note" not in json.dumps(contract)
+    key = pilot_observation.open_observation(
+        private_database,
+        assessment=contract,
+        consent_basis="synthetic_fixture",
+        source="shadow",
+        partition="calibration",
+        tier="tier-3",
+        technology="application",
+        change_type="deployment",
+    )
+    assert key != contract["change_id"]
+    register = private_database.read_bytes()
+    for value in (
+        "private-synthetic-note",
+        contract["change_id"],
+        contract["assessment_id"],
+        *(item["hash"]["value"] for item in contract["inputs"]),
+    ):
+        assert value.encode() not in register
+    with closing(sqlite3.connect(private_database)) as db:
+        assert db.execute("SELECT action,human_label FROM cases").fetchone() == ("PROCEED", None)

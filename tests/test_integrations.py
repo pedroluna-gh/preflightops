@@ -299,7 +299,7 @@ class TestServiceNowConfiguration:
         "url",
         [
             "http://dev123.service-now.com",
-            "https://user:pass@dev123.service-now.com",
+            "https://operator@dev123.service-now.com",
             "https://dev123.service-now.com/path",
             "https://dev123.service-now.com?x=1",
             "https://127.0.0.1",
@@ -445,12 +445,17 @@ class TestJira:
     def test_creates_when_no_existing_issue(self, monkeypatch):
         fake = _FakeHttp(
             {
-                ("GET", "/rest/api/2/search"): (200, {"issues": []}),
+                ("GET", "/rest/api/2/search/jql?"): (200, {"issues": [], "isLast": True}),
                 ("POST", "/rest/api/2/issue"): (201, {"key": "OPS-42"}),
             }
         )
         monkeypatch.setattr(integrations, "_http_request", fake)
-        info = push_to_jira("https://acme.atlassian.net/", _result(), _change(), env=JIRA_ENV)
+        info = push_to_jira(
+            "https://acme.atlassian.net/",
+            _result(),
+            _change(),
+            env={**JIRA_ENV, "JIRA_ALLOW_CREATE": "true"},
+        )
         assert info["action"] == "created"
         assert info["key"] == "OPS-42"
         assert info["url"].endswith("/browse/OPS-42")
@@ -461,7 +466,7 @@ class TestJira:
     def test_updates_when_issue_exists(self, monkeypatch):
         fake = _FakeHttp(
             {
-                ("GET", "/rest/api/2/search"): (200, {"issues": [{"key": "OPS-7"}]}),
+                ("GET", "/rest/api/2/search/jql?"): (200, {"issues": [{"key": "OPS-7"}]}),
                 ("PUT", "/rest/api/2/issue/OPS-7"): (204, {}),
             }
         )

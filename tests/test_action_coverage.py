@@ -8,6 +8,10 @@ from pathlib import Path
 
 import pytest
 import yaml
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from preflightops.evidence import verify_evidence_v2
 
 ROOT = Path(__file__).resolve().parents[1]
 ACTION = yaml.safe_load((ROOT / "action.yml").read_text(encoding="utf-8"))
@@ -206,6 +210,104 @@ def test_missing_manifest_fails_before_detection(tmp_path):
         tmp_path, "changes", stub="python() { return 1; }", PFO_CHANGED_FILES="missing.txt"
     )
     assert proc.returncode == 2 and not outputs
+
+
+IDENTITY = {
+    "GITHUB_REPOSITORY": "team/service",
+    "GITHUB_WORKFLOW": "private-review",
+    "GITHUB_SHA": "a" * 40,
+    "GITHUB_RUN_ID": "375",
+    "GITHUB_RUN_ATTEMPT": "1",
+    "PFO_ASSESSMENT_OUTPUT": "assessment.json",
+}
+
+
+def test_action_observation_does_not_reveal_a_critical_result(tmp_path):
+    proc, outputs = run_step(
+        tmp_path,
+        **IDENTITY,
+        PFO_OBSERVE_ONLY="true",
+        PFO_TERRAFORM=(ROOT / "examples/terraform-critical.txt").as_posix(),
+        PFO_GITHUB_COMMENT="comment.md",
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert not proc.stdout and not proc.stderr
+    assert outputs == {"assessment-contract-path": "assessment.json"}
+    assert {p.name for p in tmp_path.iterdir()} == {"assess.out", "assessment.json"}
+    doc = json.loads((tmp_path / "assessment.json").read_bytes())
+    assert doc["recommendation"]["action"] == "BLOCK"
+    assert doc["context"]["commit"] == "a" * 40
+    assert doc["change_id"] == "run-375"
+
+
+def test_action_can_render_the_exact_first_assessment(tmp_path):
+    proc, outputs = run_step(tmp_path, **IDENTITY, PFO_ASSESSMENT_REPORT_JSON="review.json")
+    assert proc.returncode == 0, proc.stderr
+    contract = json.loads((tmp_path / outputs["assessment-contract-path"]).read_bytes())
+    rendered = (tmp_path / "review.json").read_text(encoding="utf-8")
+    assert contract["assessment_id"] in rendered
+    assert outputs["json-report-path"] == "report.json"
+
+
+@pytest.mark.parametrize("destination", ["PFO_JIRA", "PFO_SERVICENOW"])
+@pytest.mark.parametrize("binding", ["PFO_ASSESSMENT_OUTPUT", "PFO_EVIDENCE_V2"])
+def test_signing_and_delivery_cannot_be_combined(tmp_path, destination, binding):
+    proc, outputs = run_step(
+        tmp_path,
+        stub="preflightops() { echo called > invoked; }",
+        **{destination: "https://example.com", binding: "first.json", "PFO_ASSUME_YES": "true"},
+    )
+    assert proc.returncode == 2 and not outputs
+    assert not (tmp_path / "invoked").exists()
+
+
+@pytest.mark.parametrize(
+    "destination",
+    ["./assessment.json", "report.json", "review.json", "assess.out", "change.yml", "path\noutput"],
+)
+def test_bound_outputs_are_disjoint_before_running(tmp_path, destination):
+    (tmp_path / "change.yml").write_bytes(b"private")
+    proc, outputs = run_step(
+        tmp_path,
+        **IDENTITY,
+        PFO_EVIDENCE_V2=destination,
+        PFO_ASSESSMENT_REPORT_JSON="review.json",
+        PFO_CHANGE="change.yml",
+    )
+    assert proc.returncode == 2 and not outputs
+    assert b"distinct" in proc.stdout
+    assert (tmp_path / "change.yml").read_bytes() == b"private"
+    assert not (tmp_path / "assessment.json").exists()
+
+
+def test_action_signs_exact_first_assessment_and_report(tmp_path):
+    key = Ed25519PrivateKey.generate()
+    secret = key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
+    proc, outputs = run_step(
+        tmp_path,
+        **IDENTITY,
+        PFO_EVIDENCE_V2="signed.json",
+        PFO_EVIDENCE_CLASSIFICATION="internal",
+        PFO_ASSESSMENT_REPORT_JSON="review.json",
+        PFO_ASSESSMENT_AUTOMATION_DETAILS="true",
+        PREFLIGHTOPS_EVIDENCE_PRIVATE_KEY=secret.decode(),
+    )
+    assert secret.splitlines()[1] not in proc.stdout + proc.stderr
+    assert proc.returncode == 0, proc.stderr
+    envelope = json.loads((tmp_path / outputs["evidence-v2-path"]).read_bytes())
+    result = verify_evidence_v2(
+        envelope,
+        public_key=key.public_key(),
+        expected_change_id="run-375",
+        max_age_seconds=3600,
+        expected_inputs={
+            "assessment-contract": (tmp_path / "assessment.json").read_bytes(),
+            "assessment-report-json": (tmp_path / "review.json").read_bytes(),
+        },
+    )
+    assert result["valid"] and result["checks"]["assessment_binding"], result["checks"]
 
 
 def test_detected_manifest_is_handed_to_cli_without_network(tmp_path):

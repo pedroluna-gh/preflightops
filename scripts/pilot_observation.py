@@ -12,6 +12,7 @@ import stat
 import sys
 import tempfile
 import uuid
+from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime, timedelta
@@ -28,6 +29,7 @@ DB_ID = 0x504F5052
 CASE = re.compile(r"[0-9a-f]{12}4[0-9a-f]{3}[89ab][0-9a-f]{15}\Z")
 WINDOW = timedelta(days=7)
 METRICS = ("pre_cab_minutes", "rework_count", "evidence_completeness_pct", "manual_fields_avoided")
+COHORTS = ("baseline", "calibration", "holdout")
 
 
 class RegisterError(ValueError):
@@ -316,6 +318,69 @@ def record_followup(
         db.execute("UPDATE cases SET phase='complete',outcome=? WHERE key=?", (outcome, case))
 
 
+def _stored_row(record: sqlite3.Row, check: Draft202012Validator) -> dict:
+    row = json.loads(record["admission"], object_pairs_hook=unique_keys)
+    if not isinstance(row, dict):
+        raise RegisterError("Invalid observation.")
+    row.update(
+        human_label=record["human_label"],
+        reviewer_rating=record["reviewer_rating"],
+        outcome=(
+            json.loads(record["outcome"], object_pairs_hook=unique_keys)
+            if record["outcome"] is not None
+            else None
+        ),
+    )
+    if not check.is_valid(row):
+        raise RegisterError("Stored observation failed schema validation.")
+    return row
+
+
+def metrics(
+    database: Path,
+    *,
+    cohort: str,
+    synthetic_only: bool = False,
+    minutes_per_false_alert: int | None = None,
+) -> dict:
+    """Read a single consent class and cohort in one private database snapshot."""
+    from scripts.pilot_metrics import summarize
+
+    if cohort not in COHORTS or type(synthetic_only) is not bool:
+        raise RegisterError("Invalid metrics selection.")
+    if minutes_per_false_alert is not None and (
+        cohort == "baseline"
+        or type(minutes_per_false_alert) is not int
+        or not 0 <= minutes_per_false_alert <= 525600
+    ):
+        raise RegisterError("Specify an estimated review time only for a shadow cohort.")
+    basis = "synthetic_fixture" if synthetic_only else "obtained_before_collection"
+    source, partition = ("baseline", None) if cohort == "baseline" else ("shadow", cohort)
+    check = validator("pilot-observation-v1")
+    rows = []
+    phases: Counter[str] = Counter()
+    with transaction(database) as db:
+        records = db.execute(
+            "SELECT admission,human_label,reviewer_rating,outcome,phase FROM cases"
+            " WHERE json_extract(admission,'$.consent_basis')=?"
+            " AND json_extract(admission,'$.source')=?"
+            " AND json_extract(admission,'$.partition') IS ?",
+            (basis, source, partition),
+        )
+        for record in records:
+            if record["human_label"] is None:
+                raise RegisterError("Seal pending labels before measuring this cohort.")
+            row = _stored_row(record, check)
+            phase = record["phase"]
+            if phase not in ("open", "deploy", "not-deployed", "lost", "complete") or (
+                (phase == "complete") != (row["outcome"] is not None)
+            ):
+                raise RegisterError("Inconsistent follow-up state.")
+            rows.append(row)
+            phases[phase] += 1
+    return summarize(rows, phases, cohort=cohort, basis=basis, minutes=minutes_per_false_alert)
+
+
 def export(db: sqlite3.Connection, output: Path, database: Path, synthetic_only: bool) -> int:
     path = local_path(output, private=True)
     journals = {
@@ -342,14 +407,7 @@ def export(db: sqlite3.Connection, output: Path, database: Path, synthetic_only:
                 + " ORDER BY key",
                 (basis,),
             ):
-                row = json.loads(record["admission"])
-                row.update(
-                    human_label=record["human_label"],
-                    reviewer_rating=record["reviewer_rating"],
-                    outcome=json.loads(record["outcome"]) if record["outcome"] else None,
-                )
-                if not check.is_valid(row):
-                    raise RegisterError("Stored observation failed schema validation.")
+                row = _stored_row(record, check)
                 temp.write(json.dumps(row, separators=(",", ":"), sort_keys=True) + "\n")
                 count += 1
         # Publish a complete file atomically, even if another writer claimed this destination.
@@ -387,6 +445,12 @@ def parser() -> argparse.ArgumentParser:
     output = commands.add_parser("export")
     output.add_argument("--output", type=Path, required=True)
     output.add_argument("--synthetic-only", action="store_true")
+    summary = commands.add_parser("metrics", help="Private counts for one sealed cohort")
+    summary.add_argument("--cohort", required=True, choices=COHORTS)
+    summary.add_argument("--synthetic-only", action="store_true")
+    summary.add_argument(
+        "--minutes-per-false-alert", type=int, help="Assumed minutes per false alert, shadow only"
+    )
     return cli
 
 
@@ -399,6 +463,14 @@ def main(argv: list[str] | None = None, *, clock: Callable[[], datetime] = utc_n
             options = vars(args).copy()
             del options["command"], options["db"]
             message = open_observation(path, **options)
+        elif args.command == "metrics":
+            report = metrics(
+                path,
+                cohort=args.cohort,
+                synthetic_only=args.synthetic_only,
+                minutes_per_false_alert=args.minutes_per_false_alert,
+            )
+            message = json.dumps(report, sort_keys=True, indent=2)
         elif args.command == "export":
             with transaction(path) as db:
                 database = local_path(path, private=True)
