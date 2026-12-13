@@ -453,12 +453,20 @@ def _main(
 
         terraform_text = _load_text(args.terraform)
         terraform_json = _load_terraform_json(args.terraform_json)
+        if args.terraform is not None and not terraform_text.strip():
+            raise ValueError("An explicit Terraform text plan must not be empty.")
+        if args.terraform_json is not None and not (terraform_json or "").strip():
+            raise ValueError("An explicit Terraform JSON plan must not be empty.")
         if terraform_json is None:
             terraform_json = auto_inputs["terraform_json"]
         k8s_text = read_text(args.k8s, max_bytes=MAX_YAML_BYTES) if args.k8s else ""
-        if not k8s_text:
+        if args.k8s is not None and not k8s_text.strip():
+            raise ValueError("An explicit Kubernetes manifest must not be empty.")
+        if args.k8s is None:
             k8s_text = auto_inputs["kubernetes_text"]
         monitor_inventory = _load_yaml(args.monitors) if args.monitors else None
+        if args.monitors is not None and monitor_inventory is None:
+            raise ValueError("An explicit monitor inventory must not be empty.")
         policy = load_policy_pack(args.policy, public_key=args.policy_public_key, at=governance_at)
     except (OSError, yaml.YAMLError, json.JSONDecodeError, ValueError, RecursionError) as exc:
         print(f"Error loading input files: {exc}", file=sys.stderr)

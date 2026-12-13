@@ -60,8 +60,8 @@ jobs:
       PREFLIGHTOPS_INSTALL: "git+https://github.com/pedroluna-gh/preflightops.git@main"
       PREFLIGHTOPS_SERVICES: services.yaml
       PREFLIGHTOPS_CHANGE: change.yaml
-      PREFLIGHTOPS_TERRAFORM: tfplan.txt
-      PREFLIGHTOPS_K8S: k8s.yaml
+      PREFLIGHTOPS_TERRAFORM: ""
+      PREFLIGHTOPS_K8S: ""
       PREFLIGHTOPS_REPORT: preflightops-report.md
       PREFLIGHTOPS_COMMENT: preflightops-comment.md
 
@@ -84,11 +84,11 @@ jobs:
 
           args=(--services "$PREFLIGHTOPS_SERVICES" --change "$PREFLIGHTOPS_CHANGE")
 
-          if [ -n "${PREFLIGHTOPS_TERRAFORM:-}" ] && [ -f "$PREFLIGHTOPS_TERRAFORM" ]; then
+          if [ -n "${PREFLIGHTOPS_TERRAFORM:-}" ]; then
             args+=(--terraform "$PREFLIGHTOPS_TERRAFORM")
           fi
 
-          if [ -n "${PREFLIGHTOPS_K8S:-}" ] && [ -f "$PREFLIGHTOPS_K8S" ]; then
+          if [ -n "${PREFLIGHTOPS_K8S:-}" ]; then
             args+=(--k8s "$PREFLIGHTOPS_K8S")
           fi
 
@@ -146,12 +146,11 @@ jobs:
       - name: Fail on CRITICAL risk
         if: always()
         run: |
-          if [ "${{ steps.preflightops.outputs.exit_code }}" != "0" ]; then
-            echo "PreflightOps reported CRITICAL risk."
-            exit 1
-          fi
-
-          echo "PreflightOps risk check passed."
+          case "${{ steps.preflightops.outputs.exit_code }}" in
+            0) echo "Assessment completed below the configured threshold." ;;
+            1) echo "PreflightOps reported CRITICAL risk." && exit 1 ;;
+            *) echo "Assessment unavailable." && exit 2 ;;
+          esac
 ```
 
 ---
@@ -206,6 +205,35 @@ assessment, and gates the job on `fail-on`.
 `scanner-scope` (a comma-separated list such as `terraform,kubernetes`), and
 `servicenow-preview-path`, `evidence-v2-path`, and `evidence-v1-path`.
 
+### Coverage checks on the development branch
+
+Leave unused scanner inputs blank. When a path is supplied for `terraform`,
+`terraform-json`, `k8s` or `monitors`, a missing, unreadable or empty file
+is an input error (exit 2), including with `fail-on: none`. A missing manifest
+explicitly supplied as `changed-files` is also an error. An invalid threshold,
+an unknown risk level or an inconsistent CLI result fails the step.
+
+Three additional outputs describe the assessment inputs. Check them before
+using a completed job as evidence of scanner coverage.
+
+- `change-detection` reports `provided`, `detected`, `disabled`,
+  `not-applicable` or `unavailable`. When discovery is unavailable, require
+  explicit inputs or manual scope review.
+- `scanner-coverage` is JSON with keys `terraform` (text), `terraform-json`,
+  `k8s` and `monitors`. Values are `explicit`, `automatic`, `inferred-only`
+  or `not-requested`. For example, a changed Terraform module can yield
+  `inferred-only` for structured analysis. Multiple candidate plans require
+  an explicit selection. The status describes input selection, not the
+  completeness, validity period or business relevance of the evidence.
+- `monitor-scope-unknown` is `true` when required monitoring scope cannot
+  be established. This prevents a passing risk gate even at low risk.
+  With `fail-on: none`, the run can finish for observation and emits a
+  warning. Successful execution in that mode never authorizes deployment.
+
+For migration, remove placeholder paths or generate the files before this step.
+On rollback, restore the previous approved revision and verify input presence
+and scope independently until the coverage checks are restored.
+
 ### Authenticated evidence output
 
 Evidence v2 is opt-in. Put the Ed25519 private PEM in a protected environment
@@ -238,9 +266,10 @@ policy digest and relevant inputs. Full guidance is in
 
 ### Automatic pull-request scope detection
 
-In a `pull_request` workflow, the composite action retrieves only each changed
-file's `filename` and `status` through GitHub's paginated REST API. Add the
-minimum permissions needed by detection and commenting:
+In a `pull_request` workflow, detection parses the paginated GitHub API
+response in memory. It can contain additional fields such as `patch`.
+The manifest retains only each changed file's `filename` and `status`.
+Use the minimum permissions needed by detection and commenting:
 
 ```yaml
 permissions:
@@ -249,11 +278,12 @@ permissions:
 ```
 
 `pull-requests: read` is sufficient when the workflow only generates artifacts.
-Detection is bounded, never downloads patches, and never logs the token. If the
+Detection is bounded and never logs the token. If the
 API is unavailable, the action emits a warning and continues with explicit
 `terraform`, `terraform-json`, and `k8s` inputs. Set `auto-detect-changes: false`
-to disable the network read, or provide `changed-files` for an entirely offline
-manifest-driven run.
+to disable this network read, or provide `changed-files` locally. Python setup
+and package installation can still require network access. For restricted
+networks run the preinstalled CLI with a local manifest and integrations off.
 
 Changed `.tf` files identify Terraform scope but are not treated as plan
 evidence. For resource-level findings, commit or generate a structured

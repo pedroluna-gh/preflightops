@@ -254,9 +254,11 @@ def load_auto_scanner_inputs(scope: dict, repository_root: str | Path) -> dict:
     return {
         "terraform_json": terraform_json,
         "kubernetes_text": kubernetes_text,
-        "terraform_json_files": [
-            str(path.relative_to(root)).replace("\\", "/") for path in terraform_candidates[:1]
-        ],
+        "terraform_json_files": (
+            [terraform_candidates[0].relative_to(root).as_posix()]
+            if terraform_json is not None
+            else []
+        ),
         "kubernetes_files": [
             str(path.relative_to(root)).replace("\\", "/") for path in kubernetes_paths
         ],

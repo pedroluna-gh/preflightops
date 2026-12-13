@@ -92,6 +92,29 @@ minimums, and required providers. It does not contact provider APIs or require
 secrets; future live adapters can consume the same stable ids without changing
 the offline contract.
 
+### Monitoring scope and migration
+
+Use unique inventory IDs and explicitly set `enabled: true` for active monitors.
+Only distinct IDs referenced in `change.monitoring_plan.monitor_ids` can satisfy
+the minimum or a required provider. A missing reference cannot be replaced by
+an unrelated entry. The change must identify its service and environment.
+Optional `service` and `environment` fields on an inventory entry must each
+match the change exactly when supplied. Legacy entries use the explicit ID
+reference as the binding. The inventory owner is responsible for that mapping.
+
+`inventory_monitor_count` counts the whole inventory. `enabled_monitor_count`
+and `providers` refer to eligible monitors in the change. An unresolved scope
+produces `monitoring-scope-unknown` and a failed monitoring check in the
+legacy report. Assessment Contract v1 records an unknown control and keeps
+the verdict indeterminate. Repeated findings retain separate deterministic
+instance IDs. Existing unique rule IDs keep their original representation.
+
+Before adopting the tighter checks, supply missing references, enablement and
+scope metadata and compare the results in advisory mode. To roll back, restore
+the previous reviewed package and manually reconcile the references before
+relying on the report. Keep historical signed reports bound to their original
+inputs and version.
+
 ## Safe adoption
 
 1. Add structured inputs in report-only mode.

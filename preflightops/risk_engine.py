@@ -9,7 +9,7 @@ and a list of missing operational controls.
 
 from .assessment import AssessmentContext, adapt_legacy_assessment
 from .governance_failure import evaluate_failure_modes
-from .monitoring import validate_monitoring_evidence
+from .monitoring import SCOPE_RECOMMENDATION, SCOPE_UNKNOWN, validate_monitoring_evidence
 from .policy import load_policy_pack, resolve_policy
 from .provider_aggregation import ProviderAggregate
 from .scanners import scan_kubernetes, scan_terraform, scan_terraform_json
@@ -363,6 +363,11 @@ def assess_risk(
     raw_score = sum(rule["score"] for rule in triggered)
     risk_score = min(raw_score, MAX_SCORE)
     risk_level = score_to_level(risk_score, active_policy.get("risk_level_thresholds"))
+    recommendation = (
+        SCOPE_RECOMMENDATION
+        if any(rule["id"] == SCOPE_UNKNOWN for rule in monitor_findings)
+        else RECOMMENDATIONS[risk_level]
+    )
 
     business_impact = service.get("business_impact") or ""
 
@@ -372,7 +377,7 @@ def assess_risk(
         "change_type": change_type,
         "risk_score": risk_score,
         "risk_level": risk_level,
-        "recommendation": RECOMMENDATIONS[risk_level],
+        "recommendation": recommendation,
         "triggered_rules": triggered,
         "missing_controls": missing_controls,
         "business_impact": business_impact,
@@ -393,7 +398,7 @@ def assess_risk(
             "technical_recommendation": {
                 "risk_score": risk_score,
                 "risk_level": risk_level,
-                "recommendation": RECOMMENDATIONS[risk_level],
+                "recommendation": recommendation,
             },
             "verified_exception_count": 0,
             "human_decision": {

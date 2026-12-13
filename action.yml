@@ -200,9 +200,18 @@ outputs:
   changed-files-path:
     description: "Path to the detected or caller-provided changed-file manifest."
     value: ${{ steps.changes.outputs.path }}
+  change-detection:
+    description: "Manifest source or detection status: provided, detected, unavailable, disabled or not-applicable."
+    value: ${{ steps.changes.outputs.detection }}
   scanner-scope:
     description: "Comma-separated scanners inferred from pull-request filenames."
     value: ${{ steps.assess.outputs.scanner-scope }}
+  scanner-coverage:
+    description: "JSON input status for terraform, terraform-json, k8s and monitors: explicit, automatic, inferred-only or not-requested. Check change-detection separately."
+    value: ${{ steps.assess.outputs.scanner-coverage }}
+  monitor-scope-unknown:
+    description: "True when required monitoring evidence cannot be bound to this change."
+    value: ${{ steps.assess.outputs.monitor-scope-unknown }}
   servicenow-preview-path:
     description: "Path to the ServiceNow dry-run payload when requested."
     value: ${{ steps.assess.outputs.servicenow-preview-path }}
@@ -227,26 +236,36 @@ runs:
         PFO_AUTO_DETECT: ${{ inputs.auto-detect-changes }}
         GITHUB_TOKEN: ${{ github.token }}
       run: |
-        set -uo pipefail
+        set -euo pipefail
         path=""
+        detection=not-applicable
         if [ -n "$PFO_CHANGED_FILES" ]; then
-          if [ ! -f "$PFO_CHANGED_FILES" ]; then
-            echo "::error::changed-files does not exist: $PFO_CHANGED_FILES"
+          if [ ! -f "$PFO_CHANGED_FILES" ] || [ ! -r "$PFO_CHANGED_FILES" ]; then
+            echo "::error::changed-files must be a readable file."
             exit 2
           fi
           path="$PFO_CHANGED_FILES"
+          detection=provided
         else
-          auto_detect=$(echo "$PFO_AUTO_DETECT" | tr '[:upper:]' '[:lower:]')
-          if [ "$auto_detect" = "true" ] && { [ "$GITHUB_EVENT_NAME" = "pull_request" ] || [ "$GITHUB_EVENT_NAME" = "pull_request_target" ]; }; then
+          auto_detect=$(printf '%s' "$PFO_AUTO_DETECT" | tr '[:upper:]' '[:lower:]')
+          if [ "$auto_detect" = "false" ]; then
+            detection=disabled
+          elif [ "$auto_detect" != "true" ]; then
+            echo "::error::auto-detect-changes must be true or false."
+            exit 2
+          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ] || [ "$GITHUB_EVENT_NAME" = "pull_request_target" ]; then
             generated="${RUNNER_TEMP}/preflightops-changed-files.json"
             if python -m preflightops.changed_files --output "$generated"; then
               path="$generated"
+              detection=detected
             else
+              detection=unavailable
               echo "::warning::Changed-file detection was unavailable; continuing with explicit scanner inputs. Grant pull-requests: read to enable it."
             fi
           fi
         fi
         echo "path=$path" >> "$GITHUB_OUTPUT"
+        echo "detection=$detection" >> "$GITHUB_OUTPUT"
 
     - name: Run PreflightOps risk assessment
       id: assess
@@ -289,46 +308,80 @@ runs:
         PFO_ASSUME_YES: ${{ inputs.assume-yes }}
         PFO_FAIL_ON: ${{ inputs.fail-on }}
       run: |
-        set -uo pipefail
+        set -euo pipefail
+
+        # Reject configuration errors before any report or opt-in publication.
+        shopt -s nocasematch
+        case "$PFO_FAIL_ON" in
+          none) th=99 ;;
+          low) th=0 ;;
+          medium) th=1 ;;
+          high) th=2 ;;
+          critical) th=3 ;;
+          *)
+            echo "::error::fail-on must be none, low, medium, high or critical."
+            exit 2
+            ;;
+        esac
+        shopt -u nocasematch
+
+        require_input_file() {
+          if [ -n "$2" ] && { [ ! -f "$2" ] || [ ! -r "$2" ]; }; then
+            echo "::error::$1 must be a readable file."
+            exit 2
+          fi
+        }
+        require_input_file changed-files "$PFO_CHANGED_FILES"
+        require_input_file policy-public-key "$PFO_POLICY_PUBLIC_KEY"
+        require_input_file waiver "$PFO_WAIVER"
+        require_input_file waiver-public-key "$PFO_WAIVER_PUBLIC_KEY"
+        require_input_file ticket-template "$PFO_TICKET_TEMPLATE"
+        require_input_file servicenow-mapping "$PFO_SERVICENOW_MAPPING"
+        require_input_file assessment-contract "$PFO_ASSESSMENT_CONTRACT"
+        assessment_outputs="$PFO_ASSESSMENT_REPORT_JSON$PFO_ASSESSMENT_REPORT_MARKDOWN$PFO_ASSESSMENT_PR_SUMMARY$PFO_ASSESSMENT_TICKET_SUMMARY"
+        if [ -n "$PFO_ASSESSMENT_CONTRACT" ] && [ -z "$assessment_outputs" ]; then
+          echo "::error::assessment-contract requires at least one explicit Assessment Report output path."
+          exit 2
+        fi
+        if [ -z "$PFO_ASSESSMENT_CONTRACT" ] && [ -n "$assessment_outputs" ]; then
+          echo "::error::Assessment Report outputs require assessment-contract."
+          exit 2
+        fi
+        if [ -n "$PFO_EVIDENCE_V1" ] && [ -z "$PFO_EVIDENCE_V2" ]; then
+          echo "::error::evidence-v1-output requires evidence-v2-output during the compatibility window."
+          exit 2
+        fi
+
+        # Omission is allowed. Explicit scanner inputs must supply evidence.
+        add_scanner_input() {
+          if [ -n "$2" ]; then
+            require_input_file "$1" "$2"
+            if [ ! -s "$2" ]; then
+              echo "::error::$1 must not be empty."
+              exit 2
+            fi
+            args+=("$1" "$2")
+          fi
+        }
 
         args=(--services "$PFO_SERVICES" --change "$PFO_CHANGE")
-        if [ -n "$PFO_TERRAFORM" ] && [ -f "$PFO_TERRAFORM" ]; then
-          args+=(--terraform "$PFO_TERRAFORM")
-        fi
-        if [ -n "$PFO_TERRAFORM_JSON" ] && [ -f "$PFO_TERRAFORM_JSON" ]; then
-          args+=(--terraform-json "$PFO_TERRAFORM_JSON")
-        fi
-        if [ -n "$PFO_K8S" ] && [ -f "$PFO_K8S" ]; then
-          args+=(--k8s "$PFO_K8S")
-        fi
+        add_scanner_input --terraform "$PFO_TERRAFORM"
+        add_scanner_input --terraform-json "$PFO_TERRAFORM_JSON"
+        add_scanner_input --k8s "$PFO_K8S"
+        add_scanner_input --monitors "$PFO_MONITORS"
         if [ -n "$PFO_POLICY" ]; then
           args+=(--policy "$PFO_POLICY")
         fi
         if [ -n "$PFO_POLICY_PUBLIC_KEY" ]; then
-          if [ ! -f "$PFO_POLICY_PUBLIC_KEY" ]; then
-            echo "::error::policy-public-key does not exist: $PFO_POLICY_PUBLIC_KEY"
-            exit 2
-          fi
           args+=(--policy-public-key "$PFO_POLICY_PUBLIC_KEY")
         fi
         if [ -n "$PFO_WAIVER" ]; then
-          if [ ! -f "$PFO_WAIVER" ]; then
-            echo "::error::waiver does not exist: $PFO_WAIVER"
-            exit 2
-          fi
           args+=(--waiver "$PFO_WAIVER")
         fi
         if [ -n "$PFO_WAIVER_PUBLIC_KEY" ]; then
-          if [ ! -f "$PFO_WAIVER_PUBLIC_KEY" ]; then
-            echo "::error::waiver-public-key does not exist: $PFO_WAIVER_PUBLIC_KEY"
-            exit 2
-          fi
           args+=(--waiver-public-key "$PFO_WAIVER_PUBLIC_KEY")
         fi
-        if [ -n "$PFO_MONITORS" ] && [ -f "$PFO_MONITORS" ]; then
-          args+=(--monitors "$PFO_MONITORS")
-        fi
-        if [ -n "$PFO_CHANGED_FILES" ] && [ -f "$PFO_CHANGED_FILES" ]; then
+        if [ -n "$PFO_CHANGED_FILES" ]; then
           args+=(--changed-files "$PFO_CHANGED_FILES" --repository-root "$GITHUB_WORKSPACE")
         fi
         args+=(--output "$PFO_OUTPUT" --json-output "$PFO_JSON")
@@ -389,40 +442,84 @@ runs:
         cli_exit=0
         preflightops "${args[@]}" || cli_exit=$?
 
-        # Exit code 2 means an input/parse/runtime error: fail hard.
-        if [ "$cli_exit" -eq 2 ]; then
-          echo "::error::PreflightOps failed to run (exit code 2)."
+        # Only 0 and 1 can accompany a completed assessment.
+        if [ "$cli_exit" -gt 1 ]; then
+          echo "::error::PreflightOps failed to run (exit code $cli_exit)."
           exit 2
         fi
+
+        # Never treat a missing or unexpected level as LOW. Report selected
+        # evidence separately from scanner scope inferred from filenames.
+        if ! result=$(python - <<'PY'
+        import json
+        import os
+        from preflightops.changed_files import SCANNER_ORDER
+        from preflightops.monitoring import SCOPE_UNKNOWN
+
+        with open(os.environ["PFO_JSON"], encoding="utf-8") as stream:
+            report = json.load(stream)
+        level = report["risk_level"]
+        score = report["risk_score"]
+        change_scope = report.get("change_scope", {})
+        scanners = change_scope.get("scanners", [])
+        selected = change_scope.get("selected_inputs", {})
+        if level not in ("LOW", "MEDIUM", "HIGH", "CRITICAL"):
+            raise SystemExit("Unrecognized risk level.")
+        if type(score) is not int or not 0 <= score <= 100:
+            raise SystemExit("Invalid risk score.")
+        if not isinstance(scanners, list) or any(s not in SCANNER_ORDER for s in scanners):
+            raise SystemExit("Invalid scanner scope.")
+
+        def coverage(key, source=None, scanner=None):
+            if os.environ[key]:
+                return "explicit"
+            if source and selected.get(source):
+                return "automatic"
+            if scanner in scanners:
+                return "inferred-only"
+            return "not-requested"
+
+        inputs = {
+            "terraform": coverage("PFO_TERRAFORM"),
+            "terraform-json": coverage("PFO_TERRAFORM_JSON", "terraform_json", "terraform"),
+            "k8s": coverage("PFO_K8S", "kubernetes", "kubernetes"),
+            "monitors": coverage("PFO_MONITORS"),
+        }
+        unknown = any(rule["id"] == SCOPE_UNKNOWN for rule in report["triggered_rules"])
+        print(level, score, ",".join(scanners), json.dumps(inputs, separators=(",", ":")),
+              str(unknown).lower(), sep="|")
+        PY
+        ); then
+          echo "::error::PreflightOps did not produce a valid risk result."
+          exit 2
+        fi
+        IFS='|' read -r level score scope coverage unknown <<< "$result"
+        case "$level:$cli_exit" in
+          LOW:0) lv=0 ;;
+          MEDIUM:0) lv=1 ;;
+          HIGH:0) lv=2 ;;
+          CRITICAL:1) lv=3 ;;
+          *)
+            echo "::error::Risk level and CLI exit status disagree."
+            exit 2
+            ;;
+        esac
 
         # Additive Assessment Contract reporting. No network call or publication
         # is performed; consumers explicitly provide both the contract and paths.
         if [ -n "$PFO_ASSESSMENT_CONTRACT" ]; then
-          if [ ! -f "$PFO_ASSESSMENT_CONTRACT" ]; then
-            echo "::error::assessment-contract does not exist: $PFO_ASSESSMENT_CONTRACT"
-            exit 2
-          fi
           assessment_args=(report render --assessment "$PFO_ASSESSMENT_CONTRACT")
-          requested_assessment_output=false
           if [ -n "$PFO_ASSESSMENT_REPORT_JSON" ]; then
             assessment_args+=(--json-output "$PFO_ASSESSMENT_REPORT_JSON")
-            requested_assessment_output=true
           fi
           if [ -n "$PFO_ASSESSMENT_REPORT_MARKDOWN" ]; then
             assessment_args+=(--markdown-output "$PFO_ASSESSMENT_REPORT_MARKDOWN")
-            requested_assessment_output=true
           fi
           if [ -n "$PFO_ASSESSMENT_PR_SUMMARY" ]; then
             assessment_args+=(--pr-summary-output "$PFO_ASSESSMENT_PR_SUMMARY")
-            requested_assessment_output=true
           fi
           if [ -n "$PFO_ASSESSMENT_TICKET_SUMMARY" ]; then
             assessment_args+=(--ticket-summary-output "$PFO_ASSESSMENT_TICKET_SUMMARY")
-            requested_assessment_output=true
-          fi
-          if [ "$requested_assessment_output" != "true" ]; then
-            echo "::error::assessment-contract requires at least one explicit Assessment Report output path."
-            exit 2
           fi
           automation_details=$(echo "$PFO_ASSESSMENT_AUTOMATION_DETAILS" | tr '[:upper:]' '[:lower:]')
           if [ "$automation_details" != "true" ]; then
@@ -435,14 +532,7 @@ runs:
             echo "::error::Assessment Contract reporting failed closed."
             exit 2
           fi
-        elif [ -n "$PFO_ASSESSMENT_REPORT_JSON$PFO_ASSESSMENT_REPORT_MARKDOWN$PFO_ASSESSMENT_PR_SUMMARY$PFO_ASSESSMENT_TICKET_SUMMARY" ]; then
-          echo "::error::Assessment Report outputs require assessment-contract."
-          exit 2
         fi
-
-        level=$(python -c "import json, os; print(json.load(open(os.environ['PFO_JSON']))['risk_level'])")
-        score=$(python -c "import json, os; print(json.load(open(os.environ['PFO_JSON']))['risk_score'])")
-        scope=$(python -c "import json, os; print(','.join(json.load(open(os.environ['PFO_JSON'])).get('change_scope', {}).get('scanners', [])))")
 
         # Authenticated evidence is opt-in and signed only in memory from the
         # caller-provided PREFLIGHTOPS_EVIDENCE_PRIVATE_KEY secret. The secret
@@ -453,16 +543,16 @@ runs:
           if [ -n "$PFO_POLICY" ] && [ -f "$PFO_POLICY" ]; then
             evidence_args+=(--policy "$PFO_POLICY" --input "policy=$PFO_POLICY")
           fi
-          if [ -n "$PFO_TERRAFORM" ] && [ -f "$PFO_TERRAFORM" ]; then
+          if [ -n "$PFO_TERRAFORM" ]; then
             evidence_args+=(--input "terraform=$PFO_TERRAFORM")
           fi
-          if [ -n "$PFO_TERRAFORM_JSON" ] && [ -f "$PFO_TERRAFORM_JSON" ]; then
+          if [ -n "$PFO_TERRAFORM_JSON" ]; then
             evidence_args+=(--input "terraform-json=$PFO_TERRAFORM_JSON")
           fi
-          if [ -n "$PFO_K8S" ] && [ -f "$PFO_K8S" ]; then
+          if [ -n "$PFO_K8S" ]; then
             evidence_args+=(--input "kubernetes=$PFO_K8S")
           fi
-          if [ -n "$PFO_MONITORS" ] && [ -f "$PFO_MONITORS" ]; then
+          if [ -n "$PFO_MONITORS" ]; then
             evidence_args+=(--input "monitors=$PFO_MONITORS")
           fi
           if [ -n "$PFO_EVIDENCE_V1" ]; then
@@ -472,9 +562,6 @@ runs:
             echo "::error::Authenticated evidence generation failed closed."
             exit 2
           fi
-        elif [ -n "$PFO_EVIDENCE_V1" ]; then
-          echo "::error::evidence-v1-output requires evidence-v2-output during the compatibility window."
-          exit 2
         fi
 
         {
@@ -492,6 +579,8 @@ runs:
           echo "assessment-pr-summary-path=$PFO_ASSESSMENT_PR_SUMMARY"
           echo "assessment-ticket-summary-path=$PFO_ASSESSMENT_TICKET_SUMMARY"
           echo "scanner-scope=$scope"
+          echo "scanner-coverage=$coverage"
+          echo "monitor-scope-unknown=$unknown"
           if [ "$servicenow_dry_run" = "true" ]; then
             echo "servicenow-preview-path=$PFO_SERVICENOW_PREVIEW"
           else
@@ -500,31 +589,16 @@ runs:
         } >> "$GITHUB_OUTPUT"
 
         echo "PreflightOps risk: $level ($score/100)"
+        echo "PreflightOps scanner coverage: $coverage"
+
+        if [ "$unknown" = true ]; then
+          echo "::warning::Monitoring scope is unknown. Do not proceed without resolving the evidence."
+          if [ "$th" -ne 99 ]; then
+            exit 1
+          fi
+        fi
 
         # Gate the job based on fail-on.
-        # Use a case statement (not associative arrays) so this works on
-        # macOS runners, which ship Bash 3.2 and lack "declare -A".
-        case "$level" in
-          LOW) lv=0 ;;
-          MEDIUM) lv=1 ;;
-          HIGH) lv=2 ;;
-          CRITICAL) lv=3 ;;
-          *) lv=0 ;;
-        esac
-
-        fail_on=$(echo "$PFO_FAIL_ON" | tr '[:upper:]' '[:lower:]')
-        case "$fail_on" in
-          none) th=99 ;;
-          low) th=0 ;;
-          medium) th=1 ;;
-          high) th=2 ;;
-          critical) th=3 ;;
-          *)
-            echo "::warning::Unknown fail-on value '$PFO_FAIL_ON'; defaulting to 'critical'."
-            th=3
-            ;;
-        esac
-
         if [ "$lv" -ge "$th" ]; then
           echo "::error::PreflightOps risk level $level meets or exceeds fail-on threshold ($PFO_FAIL_ON)."
           exit 1

@@ -74,6 +74,20 @@ def test_auto_loads_one_json_plan_and_multiple_kubernetes_files(tmp_path):
     assert "\n---\n" in loaded["kubernetes_text"]
 
 
+def test_ambiguous_plans_do_not_claim_coverage(tmp_path):
+    names = ["a.tfplan.json", "b.tfplan.json"]
+    for name in names:
+        (tmp_path / name).write_text(
+            json.dumps({"format_version": "1.2", "resource_changes": []}), encoding="utf-8"
+        )
+    scope = changed_files.classify_changed_files(names, tmp_path)
+    loaded = changed_files.load_auto_scanner_inputs(scope, tmp_path)
+    assert loaded["terraform_json"] is None
+    assert loaded["terraform_json_files"] == []
+    assert scope["auto_inputs"]["terraform_json_candidates"] == names
+    assert any("Multiple Terraform" in warning for warning in scope["warnings"])
+
+
 def test_auto_loaded_plan_requires_explicit_format_version(tmp_path):
     plan = tmp_path / "tfplan.json"
     plan.write_text(json.dumps({"resource_changes": []}), encoding="utf-8")
