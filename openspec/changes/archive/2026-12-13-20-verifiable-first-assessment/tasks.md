@@ -8,4 +8,4 @@
 
 - [x] 2.1 Incorporar mediciones de utilidad, resultados pendientes y métricas locales sin revelar etiquetas.
 - [x] 2.2 Documentar migración, límites y rollback y verificar la suite y la distribución.
-- [ ] 2.3 Registrar CI verde antes de avanzar.
+- [x] 2.3 Registrar CI verde antes de avanzar.

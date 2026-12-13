@@ -90,6 +90,7 @@ def test_ci_exposes_stable_required_check_contract():
         "compatibility",
         "dependency-audit",
         "action-contract",
+        "consumer",
     }
     assert required["if"] == "${{ always() }}"
     step = required["steps"][0]
@@ -101,5 +102,6 @@ def test_ci_exposes_stable_required_check_contract():
             "COMPATIBILITY_RESULT",
             "DEPENDENCY_AUDIT_RESULT",
             "ACTION_CONTRACT_RESULT",
+            "CONSUMER_RESULT",
         )
     )

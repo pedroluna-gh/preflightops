@@ -1,0 +1,78 @@
+name: Read-only change review
+
+on:
+  workflow_call:
+    inputs:
+      services:
+        required: true
+        type: string
+      change:
+        required: true
+        type: string
+      terraform_json:
+        type: string
+        default: ""
+      kubernetes:
+        type: string
+        default: ""
+      monitors:
+        type: string
+        default: ""
+      policy:
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Require immutable evaluator identity
+        env:
+          SOURCE: ${{ job.workflow_repository }}
+          REVISION: ${{ job.workflow_sha }}
+        run: |
+          [[ "$SOURCE" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Check out the defining workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: evaluator
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          version: "0.12.1"
+          enable-cache: false
+
+      - name: Install only the evaluator and its locked runtime
+        working-directory: evaluator
+        run: uv sync --locked --no-dev --python 3.12
+
+      - name: Check out consumer data separately
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: consumer
+          persist-credentials: false
+
+      - name: Show a bounded advisory summary
+        working-directory: evaluator
+        env:
+          REVIEW_SERVICES: ${{ inputs.services }}
+          REVIEW_CHANGE: ${{ inputs.change }}
+          REVIEW_TERRAFORM_JSON: ${{ inputs.terraform_json }}
+          REVIEW_K8S: ${{ inputs.kubernetes }}
+          REVIEW_MONITORS: ${{ inputs.monitors }}
+          REVIEW_POLICY: ${{ inputs.policy }}
+          REVIEW_REVISION: ${{ job.workflow_sha }}
+        run: .venv/bin/python -I scripts/consumer_check.py

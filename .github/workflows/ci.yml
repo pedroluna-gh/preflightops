@@ -85,6 +85,20 @@ jobs:
       - name: Test clean wheel installation and CLI
         run: uv run python scripts/package_smoke.py --requirements .runtime-requirements.txt dist
 
+      - name: Assemble the locked wheel kit and test installation with no index
+        shell: bash
+        run: |
+          set -euo pipefail
+          kit=$(mktemp -d)
+          python -m pip download --disable-pip-version-check --only-binary=:all: --require-hashes --no-deps -r .runtime-requirements.txt -d "$kit"
+          cp dist/*.whl "$kit/"
+          digest=$(python -I scripts/offline_install.py prepare --kit "$kit")
+          export PIP_NO_INDEX=1
+          python -I scripts/offline_install.py verify --kit "$kit" --manifest-sha256 "$digest"
+          python -I scripts/offline_install.py install --kit "$kit" --manifest-sha256 "$digest" --venv "$RUNNER_TEMP/consumer-env"
+          "$RUNNER_TEMP/consumer-env/bin/python" -I -m preflightops.cli --services examples/services-low-risk.yaml --change examples/change-low-risk.yaml --output "$RUNNER_TEMP/consumer.md"
+          test -s "$RUNNER_TEMP/consumer.md"
+
       - name: Stage bounded SBOM inputs
         run: uv run python scripts/sbom_input.py dist .sbom-input
 
@@ -239,9 +253,17 @@ jobs:
           test -s "${{ steps.critical.outputs.github-comment-path }}"
 
 
+  consumer:
+    uses: ./.github/workflows/read-only-review.yml
+    permissions:
+      contents: read
+    with:
+      services: examples/services-low-risk.yaml
+      change: examples/change-low-risk.yaml
+
   required:
     name: Required
-    needs: [quality, compatibility, dependency-audit, action-contract]
+    needs: [quality, compatibility, dependency-audit, action-contract, consumer]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -252,9 +274,11 @@ jobs:
           COMPATIBILITY_RESULT: ${{ needs.compatibility.result }}
           DEPENDENCY_AUDIT_RESULT: ${{ needs.dependency-audit.result }}
           ACTION_CONTRACT_RESULT: ${{ needs.action-contract.result }}
+          CONSUMER_RESULT: ${{ needs.consumer.result }}
         shell: bash
         run: |
           test "$QUALITY_RESULT" = "success"
           test "$COMPATIBILITY_RESULT" = "success"
           test "$DEPENDENCY_AUDIT_RESULT" = "success"
           test "$ACTION_CONTRACT_RESULT" = "success"
+          test "$CONSUMER_RESULT" = "success"

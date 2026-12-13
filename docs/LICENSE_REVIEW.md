@@ -9,6 +9,57 @@ the release workflow additionally requires an explicit approved, unexpired
 review (maximum 90 days). A changed lock invalidates prior review. A pending
 record is permitted during development, never for publishing a release.
 
+## Candidate inventory, 2026-12-13
+
+The [offline inventory](LICENSE_INVENTORY.md) covers all 100 external package
+and version pairs in the current lock, including optional dependencies, tools
+and alternative platform versions. The Python 3.12 Windows evaluation environment
+provided 94 exact metadata matches. Six supplemental wheels supplied the
+remaining metadata, including the CPython 3.11 Windows wheel for numpy 2.4.6.
+The sample contains 222 candidate notice files. This is a technical record
+for review. Redistribution rights still require a human decision.
+
+- Inspect the original artifacts for packageurl-python 0.17.6 and streamlit
+  1.67.0. No candidate files were identified in their install records.
+- Review unresolved labels for altair and pandas, the multiple classifiers
+  for docutils and bundled components in packages such as pip and numpy.
+  Preserve applicable notices and check each wheel and source distribution
+  selected for delivery, including any internal mirror or offline package set.
+
+### Reproduce offline
+
+Use a trusted local installation with the same interpreter, platform and
+locked wheels. Include all extras and the quality group. Place the six
+supplemental wheels named in the inventory in a dedicated local directory
+called `supplemental`. Use the corresponding artifact URLs from `uv.lock`
+or a trusted mirror. From the checkout, run the following with the
+installation's own Python interpreter.
+
+```console
+python -I -B scripts/license_inventory.py --wheels supplemental
+python -I -B scripts/license_inventory.py --wheels supplemental --check docs/LICENSE_INVENTORY.md
+```
+
+The script reads the lock and installed metadata without importing dependencies.
+It verifies each supplemental wheel's size, SHA-256 and package identity against
+the lock without installing, extracting or executing it. Omit `--wheels` to
+report unavailable metadata for identities absent from the installation.
+It prints Markdown or compares an existing report. The check is specific to that
+artifact set. A different platform needs a separate inventory. The report never
+includes machine paths, raw license text, package URLs or reviewer identities.
+It shows allowlisted expression tokens and legacy labels without interpreting
+them as legal conclusions. Unrecognized metadata requires manual inspection.
+
+Candidate files come from installed file lists or wheel archives and include
+`.dist-info/licenses/` plus names indicating LICENSE, LICENCE, NOTICE, COPYING,
+COPYRIGHT or AUTHORS. For each distribution, sort the relative POSIX paths.
+Hash each file's exact bytes with SHA-256. Hash the UTF-8 manifest formed by
+concatenating the lowercase hex digest, two spaces, the relative path and LF
+for each file. This fingerprint supports comparison. Keep the actual notices
+with the reviewed artifacts. Files under other names can escape detection.
+Any change in the lock, packaging, platform or notices requires reconciliation
+by a human reviewer before publication. The publication gate remains in force.
+
 ## Evidence collected on 2026-09-18
 
 - Complete lock SBOM: 103 external package/version identities, including extras,

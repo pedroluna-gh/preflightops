@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Evaluation candidate 0.5.0rc1
+
+- Add explicit scanner coverage, scoped monitoring, stable repeated findings
+  and separate exposure from missing controls. A configured missing file now
+  stops assessment, including with advisory thresholds.
+- Generate an optional first Assessment Contract, verify signed views and
+  preview an independently authorized delivery. Legacy Jira issue creation
+  now requires `JIRA_ALLOW_CREATE=true`. Resolve duplicate matches manually.
+- Offer a read-only reusable check, local wheel verification, a catalog-based
+  draft and a technical license inventory. Use a fresh environment and retain
+  the previous approved revision for recovery. Publication remains gated.
+
 ### Added
 
 - Opt-in local operations-v1 telemetry, bounded events and fixed-cardinality metrics,
