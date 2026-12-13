@@ -10,8 +10,9 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -601,8 +602,36 @@ class TrustKernel:
         return contract
 
 
+def _legacy_instances(
+    findings: list[tuple[str, ControlObservation]],
+) -> tuple[list[ControlObservation], dict[str, list[str]]]:
+    """Disambiguate legacy findings without relaxing native control ID validation."""
+    counts = Counter(control.control_id for _, control in findings)
+    occurrences: Counter[str] = Counter()
+    controls: list[ControlObservation] = []
+    rule_ids: dict[str, list[str]] = {}
+    # Order equal metadata by the visible, bounded summary. Never put resource
+    # names, raw descriptions or a digest of the full finding into the ID.
+    for name, control in sorted(
+        findings,
+        key=lambda item: (
+            item[1].evidence_sha256,
+            _clean_text(item[1].summary, "legacy control summary"),
+        ),
+    ):
+        if counts[control.control_id] > 1:
+            # Both legacy finding kinds have a pinned metadata projection.
+            key = f"legacy:instance:{control.evidence_kind}:{control.evidence_sha256}"
+            occurrences[key] += 1
+            control = replace(control, control_id=f"{key}:{occurrences[key]}")
+        controls.append(control)
+        if control.evidence_kind == "legacy-risk-finding":
+            rule_ids.setdefault(name, []).append(control.control_id)
+    return controls, rule_ids
+
+
 def _legacy_waivers(
-    legacy_result: Mapping[str, Any], policy: PolicyIdentity
+    legacy_result: Mapping[str, Any], policy: PolicyIdentity, rule_ids: Mapping[str, list[str]]
 ) -> tuple[WaiverReference, ...]:
     records: list[WaiverReference] = []
     raw = legacy_result.get("verified_waivers", [])
@@ -625,7 +654,13 @@ def _legacy_waivers(
                 waiver_id=str(item.get("id") or f"legacy-waiver-{index + 1}"),
                 sha256=_normalize_sha256(item.get("digest"), "legacy waiver digest"),
                 policy_sha256=policy.sha256,
-                control_ids=tuple(_slug_identifier(rule, prefix="legacy:rule:") for rule in rules),
+                control_ids=tuple(
+                    control_id
+                    for rule in rules
+                    for control_id in rule_ids.get(
+                        str(rule), [_slug_identifier(rule, prefix="legacy:rule:")]
+                    )
+                ),
                 status="VERIFIED",
                 valid_until=str(item.get("expires_at") or ""),
                 reason_code=str(item.get("reason_code") or "verified-exception"),
@@ -677,7 +712,7 @@ def adapt_legacy_assessment(
         )
 
     inputs = tuple(InputDigest(name=name, sha256=digest) for name, digest in input_digests.items())
-    observations: list[ControlObservation] = []
+    findings: list[tuple[str, ControlObservation]] = []
     triggered = legacy_result.get("triggered_rules", [])
     if not isinstance(triggered, list):
         raise AssessmentContractError("legacy triggered_rules must be a list.")
@@ -694,37 +729,36 @@ def adapt_legacy_assessment(
             if isinstance(rule.get("waiver_ids"), list)
             else [],
         }
-        observations.append(
-            ControlObservation(
-                control_id=_slug_identifier(rule_name, prefix="legacy:rule:"),
-                status="FAIL",
-                summary=str(rule.get("description") or "Legacy risk rule reported a finding."),
-                source=str(rule.get("source") or "legacy-risk-engine"),
-                collected_at=evaluated_at,
-                valid_until=valid_until,
-                risk_points=int(rule.get("score") or 0),
-                evidence_sha256=_semantic_digest(evidence_projection),
-                evidence_kind="legacy-risk-finding",
-            )
+        finding = ControlObservation(
+            control_id=_slug_identifier(rule_name, prefix="legacy:rule:"),
+            status="UNKNOWN" if rule_name == "monitoring-scope-unknown" else "FAIL",
+            summary=str(rule.get("description") or "Legacy risk rule reported a finding."),
+            source=str(rule.get("source") or "legacy-risk-engine"),
+            collected_at=evaluated_at,
+            valid_until=valid_until,
+            risk_points=int(rule.get("score") or 0),
+            evidence_sha256=_semantic_digest(evidence_projection),
+            evidence_kind="legacy-risk-finding",
         )
+        findings.append((str(rule_name), finding))
 
     missing = legacy_result.get("missing_controls", [])
     if not isinstance(missing, list):
         raise AssessmentContractError("legacy missing_controls must be a list.")
-    for item in sorted({str(value) for value in missing}):
-        observations.append(
-            ControlObservation(
-                control_id=_slug_identifier(item, prefix="legacy:missing:"),
-                status="FAIL",
-                summary="A required operational control is missing.",
-                source="legacy-risk-engine",
-                collected_at=evaluated_at,
-                valid_until=valid_until,
-                evidence_sha256=_semantic_digest({"missing_control": item}),
-                evidence_kind="legacy-missing-control",
-            )
+    for item in map(str, missing):
+        finding = ControlObservation(
+            control_id=_slug_identifier(item, prefix="legacy:missing:"),
+            status="FAIL",
+            summary="A required operational control is missing.",
+            source="legacy-risk-engine",
+            collected_at=evaluated_at,
+            valid_until=valid_until,
+            evidence_sha256=_semantic_digest({"missing_control": item}),
+            evidence_kind="legacy-missing-control",
         )
+        findings.append((item, finding))
 
+    observations, rule_ids = _legacy_instances(findings)
     monitoring = legacy_result.get("monitor_validation")
     if isinstance(monitoring, Mapping):
         monitor_status = str(monitoring.get("status") or "unknown").upper()
@@ -747,6 +781,10 @@ def adapt_legacy_assessment(
                 "valid_dashboard_count",
             )
         }
+        for key in ("providers", "referenced_monitor_ids"):
+            values = monitor_projection[key]
+            if isinstance(values, list):
+                monitor_projection[key] = sorted(values, key=canonical_json)
         observations.append(
             ControlObservation(
                 control_id="legacy:monitoring-evidence",
@@ -808,7 +846,7 @@ def adapt_legacy_assessment(
         risk_score=risk_score,
         risk_level=risk_level,  # type: ignore[arg-type]
         recommendation_summary=recommendation,
-        waivers=_legacy_waivers(legacy_result, active_policy),
+        waivers=_legacy_waivers(legacy_result, active_policy, rule_ids),
         evidence_links=evidence_links,
         human_decision=human_decision,
         source_contract="risk-report-v1",

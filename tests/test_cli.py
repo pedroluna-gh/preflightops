@@ -222,6 +222,24 @@ class TestErrorCodes:
         assert code == 2
         assert "Error:" in capsys.readouterr().err
 
+    @pytest.mark.parametrize("option", ["--k8s", "--terraform", "--terraform-json", "--monitors"])
+    def test_explicit_empty_scanner_input_fails_before_reporting(self, tmp_path, option):
+        blank = tmp_path / "blank"
+        blank.write_text("  \n", encoding="utf-8")
+        report = tmp_path / "report.md"
+        args = [
+            "--services",
+            _write_yaml(tmp_path / "services.yaml", sample_data.LOW_RISK_SERVICES),
+            "--change",
+            _write_yaml(tmp_path / "change.yaml", sample_data.LOW_RISK_CHANGE),
+            option,
+            str(blank),
+            "--output",
+            str(report),
+        ]
+        assert cli.main(args) == 2
+        assert not report.exists()
+
     def test_terraform_json_without_format_version_fails_closed(self, tmp_path, capsys):
         services = _write_yaml(tmp_path / "services.yaml", sample_data.LOW_RISK_SERVICES)
         change = _write_yaml(tmp_path / "change.yaml", sample_data.LOW_RISK_CHANGE)

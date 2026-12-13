@@ -15,7 +15,9 @@
           "provider": {"enum": ["datadog", "grafana", "prometheus", "zabbix", "gcp-cloud-monitoring", "other"]},
           "name": {"type": "string"},
           "url": {"type": "string"},
-          "enabled": {"type": "boolean"}
+          "enabled": {"type": "boolean", "description": "Only explicit true earns coverage."},
+          "service": {"type": "string", "minLength": 1, "description": "Exact change.service when supplied."},
+          "environment": {"type": "string", "minLength": 1, "description": "Exact change.environment when supplied."}
         },
         "additionalProperties": true
       }
