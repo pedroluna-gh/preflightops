@@ -7,4 +7,4 @@
 ## 2. Verificación
 
 - [x] 2.1 Validar escenarios, privacidad, suite y paquete sin iniciar una observación real.
-- [ ] 2.2 Verificar CI verde y dejar evidencia de los límites y la recuperación.
+- [x] 2.2 Verificar CI verde y dejar evidencia de los límites y la recuperación.
