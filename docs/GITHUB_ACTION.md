@@ -1,10 +1,12 @@
 # GitHub Action Usage
 
+For the published **v0.4.2** Action, start with the [Marketplace workflow](../README.md#install-the-marketplace-action) and its [versioned inputs](https://github.com/pedroluna-gh/preflightops/blob/18accffd720483bb1fe31999002747845518dd16/action.yml). The rest of this guide covers the evaluation build.
+
 ## Example workflow
 
 Save this as `.github/workflows/preflightops.yml` in the consuming repository.
 
-Use the [read-only workflow](https://github.com/pedroluna-gh/preflightops/blob/e096492df33fd3decdc23fcc32cdc77d319dfbf3/.github/workflows/read-only-review.yml) on GitHub Cloud with synthetic or approved files. It evaluates explicit inputs and writes a short visible job summary. The pinned source is **0.5.0rc1**, an evaluation build pending release approval.
+Use the [read-only workflow](https://github.com/pedroluna-gh/preflightops/blob/0b9b9ebfcc044a90b31d7c53c2d84ec853daf7fb/.github/workflows/read-only-review.yml) on GitHub Cloud with synthetic or approved files. It evaluates explicit inputs and writes a short visible job summary. The pinned source is **0.5.0rc1**, an evaluation build pending release approval.
 
 ```yaml
 name: Advisory change review
@@ -13,7 +15,7 @@ permissions:
   contents: read
 jobs:
   assess:
-    uses: pedroluna-gh/preflightops/.github/workflows/read-only-review.yml@e096492df33fd3decdc23fcc32cdc77d319dfbf3
+    uses: pedroluna-gh/preflightops/.github/workflows/read-only-review.yml@0b9b9ebfcc044a90b31d7c53c2d84ec853daf7fb
     with:
       services: services.yaml
       change: change.yaml
@@ -182,7 +184,7 @@ This stays fully offline — it generates the report and a copy/paste-ready chan
 ticket summary, with no outbound calls:
 
 ```yaml
-- uses: pedroluna-gh/preflightops@e096492df33fd3decdc23fcc32cdc77d319dfbf3
+- uses: pedroluna-gh/preflightops@0b9b9ebfcc044a90b31d7c53c2d84ec853daf7fb
   with:
     services: services.yaml
     change: change.yaml
