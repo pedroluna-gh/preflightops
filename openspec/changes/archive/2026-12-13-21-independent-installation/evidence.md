@@ -8,3 +8,9 @@ Se usó Python 3.12 en Windows, con dependencias resueltas por uv.lock. Se compa
 - El inventario cotejado con los metadatos de 94 distribuciones y seis wheels verificados cubre las 100 identidades externas del lock. Hay 222 avisos candidatos. El control de publicación rechazó el estado pendiente como se esperaba.
 
 Se exige revisión humana de licencias y avisos antes de publicar. No se creó un tag ni se concedió una excepción. El kit requiere una fuente independiente de confianza para aprobar su huella. Para deshacer la integración se retira la invocación y se restaura conjuntamente el entorno, la política y el SHA anterior. La aceptación de dos equipos y el aislamiento de red de sus plataformas siguen pendientes de evidencia externa.
+
+## CI y cierre
+
+Pasaron los 16 controles del [PR 71](https://github.com/pedroluna-gh/preflightops/pull/71#issuecomment-7672248166). Se verificó el árbol completo de la revisión integrada `e096492df33fd3decdc23fcc32cdc77d319dfbf3` y los flujos posteriores en main.
+
+[Security](https://github.com/pedroluna-gh/preflightops/actions/runs/49109423940) · [OpenSSF Scorecard](https://github.com/pedroluna-gh/preflightops/actions/runs/49109424064) · [CI](https://github.com/pedroluna-gh/preflightops/actions/runs/49109424028) · [Fuzzing](https://github.com/pedroluna-gh/preflightops/actions/runs/49109423982)

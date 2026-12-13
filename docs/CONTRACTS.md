@@ -196,13 +196,18 @@ accepted by the Action. Verified waivers preserve the technical score and do
 not change the `fail-on` result.
 
 Changed-file detection is enabled by default only in pull-request contexts. It
-uses the run-scoped GitHub token for metadata-only `filename` / `status` reads,
-requires `pull-requests: read`, is bounded to 3,000 files, and degrades to the
-explicit scanner inputs if the API is unavailable.
+requires `pull-requests: read` and uses the run-scoped token. GitHub can send
+patches with the response. The bounded manifest records just `filename` and
+`status` for up to 3,000 files. If discovery fails, check `change-detection`
+and require explicit evidence. Disable discovery and pass a local manifest
+where receiving patch data is prohibited.
 
 Outputs: `risk-level`, `risk-score`, `report-path`, `json-report-path`,
 `ticket-path`, `html-report-path`, `github-comment-path`,
-`changed-files-path`, `scanner-scope`, and `servicenow-preview-path`.
+`changed-files-path`, `scanner-scope`, `servicenow-preview-path`, `change-detection`,
+`scanner-coverage`, `monitor-scope-unknown` and `assessment-contract-path`.
+Private observation suppresses risk and report outputs. See the [Action
+contract](GITHUB_ACTION.md) for evidence and rendering options.
 
 Optional authenticated-evidence outputs are `evidence-v2-path` and
 `evidence-v1-path`. The Action never accepts a private key as an input; an

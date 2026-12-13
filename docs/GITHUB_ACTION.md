@@ -1,165 +1,33 @@
 # GitHub Action Usage
 
-PreflightOps can run as a pull-request risk gate.
-
-For a working, public reference, see
-[`pedroluna-gh/preflightops-demo`](https://github.com/pedroluna-gh/preflightops-demo)
-and its completed
-[`HIGH 75/100` example PR](https://github.com/pedroluna-gh/preflightops-demo/pull/1).
-The demo is pinned to `v0.3.0`, publishes an idempotent bot comment, uploads
-Markdown/JSON/HTML artifacts, and creates no cloud or ITSM resources.
-
-The workflow bundled in this source repository is intentionally manual and uses
-the LOW, HIGH and CRITICAL examples shipped under `examples/`. Mandatory source
-quality checks run independently in `ci.yml`. Copy the pull-request example
-below into a consuming repository, or invoke the composite action directly.
-
-It can:
-
-- read a service catalog;
-- read a change request;
-- optionally scan a Terraform plan;
-- optionally scan Kubernetes manifests;
-- detect pull-request filenames and infer Terraform/Kubernetes scanner scope;
-- generate a Markdown report;
-- generate a compact PR comment and optional static HTML report;
-- upload the report as an artifact;
-- comment the report on the pull request;
-- fail the workflow when risk is `CRITICAL`.
-
----
-
 ## Example workflow
 
-Create this file:
+Save this as `.github/workflows/preflightops.yml` in the consuming repository.
 
-```text
-.github/workflows/preflightops.yml
-```
-
-Example:
+Use the [read-only workflow](https://github.com/pedroluna-gh/preflightops/blob/e096492df33fd3decdc23fcc32cdc77d319dfbf3/.github/workflows/read-only-review.yml) on GitHub Cloud with synthetic or approved files. It evaluates explicit inputs and writes a short visible job summary. The pinned source is **0.5.0rc1**, an evaluation build pending release approval.
 
 ```yaml
-name: PreflightOps
-
-on:
-  pull_request:
-    branches:
-      - main
-
+name: Advisory change review
+on: [pull_request]
 permissions:
   contents: read
-  pull-requests: write
-
 jobs:
-  risk-review:
-    name: Risk review
-    runs-on: ubuntu-latest
-
-    env:
-      PREFLIGHTOPS_INSTALL: "git+https://github.com/pedroluna-gh/preflightops.git@main"
-      PREFLIGHTOPS_SERVICES: services.yaml
-      PREFLIGHTOPS_CHANGE: change.yaml
-      PREFLIGHTOPS_TERRAFORM: ""
-      PREFLIGHTOPS_K8S: ""
-      PREFLIGHTOPS_REPORT: preflightops-report.md
-      PREFLIGHTOPS_COMMENT: preflightops-comment.md
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install PreflightOps
-        run: pip install "$PREFLIGHTOPS_INSTALL"
-
-      - name: Run PreflightOps risk assessment
-        id: preflightops
-        run: |
-          set -uo pipefail
-
-          args=(--services "$PREFLIGHTOPS_SERVICES" --change "$PREFLIGHTOPS_CHANGE")
-
-          if [ -n "${PREFLIGHTOPS_TERRAFORM:-}" ]; then
-            args+=(--terraform "$PREFLIGHTOPS_TERRAFORM")
-          fi
-
-          if [ -n "${PREFLIGHTOPS_K8S:-}" ]; then
-            args+=(--k8s "$PREFLIGHTOPS_K8S")
-          fi
-
-          args+=(--output "$PREFLIGHTOPS_REPORT" --github-comment-output "$PREFLIGHTOPS_COMMENT")
-
-          set +e
-          preflightops "${args[@]}"
-          exit_code=$?
-          set -e
-
-          echo "exit_code=$exit_code" >> "$GITHUB_OUTPUT"
-
-      - name: Upload risk report
-        if: always() && hashFiles(env.PREFLIGHTOPS_REPORT) != ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: preflightops-report
-          path: ${{ env.PREFLIGHTOPS_REPORT }}
-
-      - name: Comment risk report on pull request
-        if: always() && github.event_name == 'pull_request' && hashFiles(env.PREFLIGHTOPS_REPORT) != ''
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            const marker = '<!-- preflightops-report -->';
-            const body = fs.readFileSync(process.env.PREFLIGHTOPS_COMMENT, 'utf8');
-
-            const { owner, repo } = context.repo;
-            const issue_number = context.issue.number;
-
-            const comments = await github.paginate(
-              github.rest.issues.listComments,
-              { owner, repo, issue_number },
-            );
-
-            const existing = comments.find((c) => c.body && c.body.includes(marker));
-
-            if (existing) {
-              await github.rest.issues.updateComment({
-                owner,
-                repo,
-                comment_id: existing.id,
-                body,
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number,
-                body,
-              });
-            }
-
-      - name: Fail on CRITICAL risk
-        if: always()
-        run: |
-          case "${{ steps.preflightops.outputs.exit_code }}" in
-            0) echo "Assessment completed below the configured threshold." ;;
-            1) echo "PreflightOps reported CRITICAL risk." && exit 1 ;;
-            *) echo "Assessment unavailable." && exit 2 ;;
-          esac
+  assess:
+    uses: pedroluna-gh/preflightops/.github/workflows/read-only-review.yml@e096492df33fd3decdc23fcc32cdc77d319dfbf3
+    with:
+      services: services.yaml
+      change: change.yaml
 ```
 
----
+Use [the local package kit](OFFLINE_INSTALL.md) for restricted networks. For a blinded study, use [private observation](PILOT_RUNBOOK.md) in a custodian-controlled environment. A visible summary would disclose the recommendation before human review.
+
+For explicit scanners, add `terraform_json`, `kubernetes` and `monitors` as needed under `with`. Set `policy` to the name of a built-in policy. Use only the data files needed for the review. An explicit missing file fails the job. The visible review stays advisory even for a critical risk. Independent approval and operational action remain with the team.
+
+The [consumer demo](https://github.com/pedroluna-gh/preflightops-demo) includes synthetic files. Its [original PR](https://github.com/pedroluna-gh/preflightops-demo/pull/1) documents a historical comment-based workflow. The source project also has a manual workflow for LOW, HIGH and CRITICAL examples. See [consumer installation and recovery](CONSUMER_INSTALL.md) for permissions, data flow and rollback.
 
 ## Using the composite action
 
-Instead of the hand-rolled workflow above, you can call the bundled composite
-action directly with `uses:`. It sets up Python, installs PreflightOps, runs the
-assessment, and gates the job on `fail-on`.
+The composite Action sets up Python, installs the package, runs the assessment and applies the selected risk threshold. Use the reusable job above for the locked runtime. The composite installer resolves dependency ranges.
 
 ### Inputs
 
@@ -266,33 +134,7 @@ replace a previously recorded first observation.
 
 ### Authenticated evidence output
 
-Evidence v2 is opt-in. Put the Ed25519 private PEM in a protected environment
-secret and expose it as `PREFLIGHTOPS_EVIDENCE_PRIVATE_KEY`. The Action does not
-accept key material as an input or command-line argument.
-
-```yaml
-jobs:
-  evidence:
-    environment: preflightops-evidence
-    env:
-      PREFLIGHTOPS_EVIDENCE_PRIVATE_KEY: ${{ secrets.PREFLIGHTOPS_EVIDENCE_PRIVATE_KEY }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pedroluna-gh/preflightops@v0.6.0
-        with:
-          services: services.yaml
-          change: change.yaml
-          policy: policy.yaml
-          json-output: assessment.json
-          evidence-v2-output: evidence-v2.dsse.json
-          evidence-v1-output: evidence-v1.json
-          evidence-data-classification: internal
-```
-
-Upload both outputs during the migration window. Verify v2 in a separate trust
-boundary with the public key and the expected repository, commit, workflow,
-policy digest and relevant inputs. Full guidance is in
-[`EVIDENCE_CONTRACT_V2.md`](EVIDENCE_CONTRACT_V2.md).
+Use [the three-job handoff](VERIFIED_DELIVERY.md) to evaluate without credentials, sign in a separate protected environment and verify independently. The [evidence contract](EVIDENCE_CONTRACT_V2.md) explains key management and dual output. For legacy trusted workflows the Action supports `evidence-v2-output` and `evidence-v1-output`. Keep keys away from untrusted code, caller inputs and event payloads.
 
 ### Automatic pull-request scope detection
 
@@ -340,7 +182,7 @@ This stays fully offline — it generates the report and a copy/paste-ready chan
 ticket summary, with no outbound calls:
 
 ```yaml
-- uses: pedroluna-gh/preflightops@v0.4.2
+- uses: pedroluna-gh/preflightops@e096492df33fd3decdc23fcc32cdc77d319dfbf3
   with:
     services: services.yaml
     change: change.yaml
@@ -361,38 +203,7 @@ network-free preview from an environment-protected live publication. It requires
 an existing Change reference and explicit acknowledgement that ServiceNow/CAB
 retain approval authority.
 
-At the lower-level Action interface, pass the non-secret instance URL as an
-input and provide credentials as environment-scoped secrets — never inline. Set
-`assume-yes: true` because a CI runner has no interactive terminal:
-
-```yaml
-jobs:
-  risk-review:
-    runs-on: ubuntu-latest
-    env:
-      SERVICENOW_TOKEN: ${{ secrets.SERVICENOW_TOKEN }}
-      JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
-      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
-      JIRA_PROJECT_KEY: ${{ secrets.JIRA_PROJECT_KEY }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pedroluna-gh/preflightops@v0.4.2
-        with:
-          services: services.yaml
-          change: change.yaml
-          ticket-output: preflightops-ticket.md
-          servicenow: https://example.service-now.com
-          servicenow-change: CHG0030001
-          servicenow-mapping: examples/servicenow-field-map.yaml
-          servicenow-attach-evidence: true
-          jira: https://example.atlassian.net
-          assume-yes: true
-```
-
-Omit `servicenow` / `jira` (or leave them blank) to keep the integrations
-disabled — no credentials are needed and no network call is made.
-
----
+Keep live push disabled in the evaluator. Supply only the credentials needed by a separately authorized publisher. Jira creation is disabled unless `JIRA_ALLOW_CREATE=true` in the legacy integration. For a verified reference to an existing issue, follow the [delivery guide](VERIFIED_DELIVERY.md).
 
 ## Recommended repository files
 

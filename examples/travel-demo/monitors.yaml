@@ -1,0 +1,16 @@
+monitors:
+  - id: booking-latency
+    provider: prometheus
+    service: booking-api
+    environment: production
+    enabled: true
+  - id: booking-confirmations
+    provider: grafana
+    service: booking-api
+    environment: production
+    enabled: true
+  - id: payroll-latency
+    provider: prometheus
+    service: payroll
+    environment: production
+    enabled: true

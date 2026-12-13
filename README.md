@@ -6,17 +6,28 @@ PreflightOps is a **GitHub Action** for reviewing operational risk before deploy
 
 ## Try it in a pull request
 
+Use the [read-only workflow](https://github.com/pedroluna-gh/preflightops/blob/e096492df33fd3decdc23fcc32cdc77d319dfbf3/.github/workflows/read-only-review.yml) on GitHub Cloud with synthetic or approved files. It evaluates explicit inputs and writes a short visible job summary. The pinned source is **0.5.0rc1**, an evaluation build pending release approval.
+
 ```yaml
-- uses: pedroluna-gh/preflightops@v0.4.2
-  with:
-    services: services.yaml
-    change: change.yaml
-    terraform: tfplan.txt
-    k8s: k8s.yaml
-    fail-on: critical
+name: Advisory change review
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  assess:
+    uses: pedroluna-gh/preflightops/.github/workflows/read-only-review.yml@e096492df33fd3decdc23fcc32cdc77d319dfbf3
+    with:
+      services: services.yaml
+      change: change.yaml
 ```
 
-For visible advisory feedback, set `fail-on: none`. Reviewers can still see risk. For a blinded pilot with the new [first assessment](docs/GITHUB_ACTION.md#first-assessment-and-independent-delivery), use `observe-only: "true"` with a private `assessment-output`, disable automatic detection and keep the runner and results accessible only to the custodian. Optional integrations remain off.
+Use [the local package kit](docs/OFFLINE_INSTALL.md) for restricted networks. For a blinded study, use [private observation](docs/PILOT_RUNBOOK.md) in a custodian-controlled environment. A visible summary would disclose the recommendation before human review.
+
+## Evaluate a fictional booking change
+
+From the [source used for the travel exercise](docs/TRAVEL_DEMO.md) with the runtime installed, run `python -m scripts.travel_demo`. Compare regional availability, a missing reservation confirmation and a staged rollout. The examples use synthetic data and require no access to live services. [Contribute a regression case](.github/ISSUE_TEMPLATE/synthetic-change.md).
+
+For your own trial, [prepare a change draft](docs/CHANGE_DRAFT.md), [check consumer readiness](docs/CONSUMER_INSTALL.md), then review [the observation protocol](docs/OBSERVATION_READINESS.md) before recording any data. Track [30-day technical completion](docs/RELIABILITY_WINDOW.md) separately from recommendation quality.
 
 [![CI](https://github.com/pedroluna-gh/preflightops/actions/workflows/ci.yml/badge.svg)](https://github.com/pedroluna-gh/preflightops/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -28,8 +39,7 @@ The pilot runs alongside the usual human review. For each authorized change, the
 
 In the web app, open the pilot option for instructions to start a private session on your computer. From the terminal, use `python -m scripts.pilot_observation --help` in a checkout of `main`. The recorder uses a private local SQLite file outside the checkout. The [pilot runbook](docs/PILOT_RUNBOOK.md#registro-privado-por-cambio) covers first use, the GitHub Action handoff, follow-up and withdrawal.
 
-The December 3, 2026 review reproduced **1,296 tests** with **87.71% coverage**. Field accuracy and adoption still need observations from real changes. The pilot provides evidence for human decisions. [Final maturity review](docs/FINAL_MATURITY_REVIEW.md) · [Project website](https://pedroluna-gh.github.io/preflightops/)
-
+[Qualification of the evaluation build](https://github.com/pedroluna-gh/preflightops/pull/71) passed 16 checks. The [technical inventory](docs/LICENSE_INVENTORY.md) is ready for human review. Field reliability, independent adoption and accuracy still require authorized observations. [December 3 maturity review](docs/FINAL_MATURITY_REVIEW.md) · [Project website](https://pedroluna-gh.github.io/preflightops/)
 ![PreflightOps web app](docs/screenshots/app-overview.png)
 
 ## The problem
@@ -124,7 +134,7 @@ redaction, Automation Details, Action inputs, migration and rollback.
 Install PreflightOps and its `preflightops` CLI with a single command:
 
 ```bash
-pip install git+https://github.com/pedroluna-gh/preflightops.git@main
+pip install git+https://github.com/pedroluna-gh/preflightops.git@e096492df33fd3decdc23fcc32cdc77d319dfbf3
 ```
 
 > Replace the URL with your own fork/repo. Once published to PyPI, this becomes `pip install preflightops`.
@@ -132,7 +142,7 @@ pip install git+https://github.com/pedroluna-gh/preflightops.git@main
 To also run the Streamlit web UI, add the optional `app` extras:
 
 ```bash
-pip install "preflightops[app] @ git+https://github.com/pedroluna-gh/preflightops.git@main"
+pip install "preflightops[app] @ git+https://github.com/pedroluna-gh/preflightops.git@e096492df33fd3decdc23fcc32cdc77d319dfbf3"
 ```
 
 ### Develop from a clone
@@ -250,7 +260,7 @@ shipped in `examples/`. Engineering quality gates run separately in
 The complete pull-request workflow for consuming repositories is documented in
 [`docs/GITHUB_ACTION.md`](docs/GITHUB_ACTION.md).
 
-A completed public example is available in
+The current [consumer demo](https://github.com/pedroluna-gh/preflightops-demo) exercises read-only review. A historical example is available in
 [`pedroluna-gh/preflightops-demo` PR #1](https://github.com/pedroluna-gh/preflightops-demo/pull/1).
 It shows `v0.3.0` detecting the changed Terraform/Kubernetes inputs, returning
 `HIGH 75/100`, publishing the grouped bot comment, uploading all report formats,
@@ -269,7 +279,7 @@ self-contained CAB artifact or `ticket-output` for a copy/paste-ready change
 summary:
 
 ```yaml
-- uses: pedroluna-gh/preflightops@v0.4.2
+- uses: pedroluna-gh/preflightops@e096492df33fd3decdc23fcc32cdc77d319dfbf3
   with:
     services: services.yaml
     change: change.yaml
@@ -420,38 +430,7 @@ be separated from pull-request assessment and placed behind a protected GitHub
 Environment; the included `ServiceNow pre-change evidence demo` workflow is the
 reference implementation.
 
-It stays **off by default**: the Action behaves exactly as it does today until
-you pass a non-secret `servicenow` and/or `jira` URL as an action input. Because
-a CI runner has no interactive terminal, set `assume-yes: true` to waive the
-confirmation prompt. Provide credentials as **environment-scoped secrets**, never
-on the command line. The example below is the lower-level Action contract;
-prefer the protected manual workflow for real publication:
-
-```yaml
-jobs:
-  risk-review:
-    runs-on: ubuntu-latest
-    env:
-      SERVICENOW_TOKEN: ${{ secrets.SERVICENOW_TOKEN }}
-      JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
-      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
-      JIRA_PROJECT_KEY: ${{ secrets.JIRA_PROJECT_KEY }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pedroluna-gh/preflightops@v0.4.2
-        with:
-          services: services.yaml
-          change: change.yaml
-          ticket-output: preflightops-ticket.md
-          servicenow: https://dev12345.service-now.com  # enables --servicenow
-          servicenow-change: CHG0030001
-          servicenow-mapping: examples/servicenow-field-map.yaml
-          servicenow-attach-evidence: true
-          jira: https://example.atlassian.net           # enables --jira
-          assume-yes: true
-```
-
-The secrets above map to the environment variables the CLI reads:
+Keep live destinations off during evaluation. Use [separate jobs for evaluation, signing and verified delivery](docs/VERIFIED_DELIVERY.md). The existing Action inputs for live delivery are a legacy path for protected workflows. Never give the review job publishing credentials. Only a separately authorized publisher may access the following variables.
 
 | Secret | Used by | Required |
 | --- | --- | --- |
@@ -633,12 +612,7 @@ PreflightOps in the evidence-assurance role: ServiceNow, Jira and the CAB remain
 authoritative for workflow and approval.
 
 PreflightOps' **risk assessment is offline by default**: it makes no outbound
-network calls, stores no data, and requires no credentials. Your service
-catalogs, change requests, Terraform plans, and Kubernetes manifests never leave
-your machine or CI runner unless you explicitly enable ServiceNow/Jira. In a PR
-workflow, automatic scope detection separately reads only filename/status
-metadata from GitHub using the run-scoped token; disable it with
-`auto-detect-changes: false` for a fully offline Action run.
+network calls. An opted-in local pilot stores authorized records. The connected workflow fetches dependencies and code. GitHub may send patch content with the changed-file response. Detection retains only filename and status. For restricted use, disable discovery and supply a local manifest to the [offline CLI](docs/OFFLINE_INSTALL.md). Review the destination and lifetime of reports and job logs before execution.
 
 - Treat any input you paste as sensitive — Terraform plans and Kubernetes manifests can contain infrastructure details. The bundled examples use placeholder data only.
 - PreflightOps is a **decision-support aid, not a security boundary.** It surfaces risk signals to inform human review; it does not guarantee a change is safe.
