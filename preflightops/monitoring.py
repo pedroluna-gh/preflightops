@@ -7,6 +7,11 @@ APIs or requires secrets, making it safe for pull requests from forks.
 from typing import Any, TypeGuard
 from urllib.parse import urlparse
 
+SCOPE_UNKNOWN = "monitoring-scope-unknown"
+SCOPE_RECOMMENDATION = (
+    "Do not proceed. Verify the monitoring scope and enabled references for this change."
+)
+
 SUPPORTED_PROVIDERS = {
     "datadog",
     "grafana",
@@ -135,7 +140,7 @@ def validate_monitoring_evidence(
     if scope_unknown:
         findings.append(
             _finding(
-                "monitoring-scope-unknown",
+                SCOPE_UNKNOWN,
                 "Check monitor references, service, environment and enabled state.",
                 0,
                 "high",

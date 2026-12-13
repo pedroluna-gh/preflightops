@@ -101,8 +101,19 @@ def test_omitted_inputs_preserve_legacy_outputs(tmp_path):
     assert outputs["risk-level"] == "LOW"
     assert outputs["risk-score"] == "0"
     assert outputs["scanner-scope"] == ""
+    assert outputs["monitor-scope-unknown"] == "false"
     assert set(json.loads(outputs["scanner-coverage"]).values()) == {"not-requested"}
     assert (tmp_path / outputs["json-report-path"]).is_file()
+
+
+@pytest.mark.parametrize(("threshold", "code"), [("critical", 1), ("none", 0)])
+def test_indeterminate_monitoring_is_never_presented_as_a_pass(tmp_path, threshold, code):
+    proc, outputs = run_step(tmp_path, PFO_POLICY="travel", PFO_FAIL_ON=threshold)
+    assert proc.returncode == code, proc.stderr
+    assert outputs["risk-level"] == "LOW"
+    assert outputs["monitor-scope-unknown"] == "true"
+    assert b"Monitoring scope is unknown" in proc.stdout
+    assert "Do not proceed" in (tmp_path / "report.md").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize(("threshold", "code"), [("critical", 1), ("NONE", 0)])

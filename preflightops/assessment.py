@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 from ._version import __version__
 from .evidence import canonical_json
+from .monitoring import SCOPE_RECOMMENDATION, SCOPE_UNKNOWN
 
 ASSESSMENT_SCHEMA_VERSION = "1.0"
 ASSESSMENT_ADAPTER_VERSION = "1.0"
@@ -731,7 +732,7 @@ def adapt_legacy_assessment(
         }
         finding = ControlObservation(
             control_id=_slug_identifier(rule_name, prefix="legacy:rule:"),
-            status="UNKNOWN" if rule_name == "monitoring-scope-unknown" else "FAIL",
+            status="UNKNOWN" if rule_name == SCOPE_UNKNOWN else "FAIL",
             summary=str(rule.get("description") or "Legacy risk rule reported a finding."),
             source=str(rule.get("source") or "legacy-risk-engine"),
             collected_at=evaluated_at,
@@ -836,6 +837,8 @@ def adapt_legacy_assessment(
     recommendation = str(
         legacy_result.get("recommendation") or "Human review is required before a decision."
     )
+    if SCOPE_UNKNOWN in rule_ids:
+        recommendation = SCOPE_RECOMMENDATION
     return TrustKernel().evaluate(
         change_id=change_id,
         timestamp=evaluated_at,

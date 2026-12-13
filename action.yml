@@ -209,6 +209,9 @@ outputs:
   scanner-coverage:
     description: "JSON input status for terraform, terraform-json, k8s and monitors: explicit, automatic, inferred-only or not-requested. Check change-detection separately."
     value: ${{ steps.assess.outputs.scanner-coverage }}
+  monitor-scope-unknown:
+    description: "True when required monitoring evidence cannot be bound to this change."
+    value: ${{ steps.assess.outputs.monitor-scope-unknown }}
   servicenow-preview-path:
     description: "Path to the ServiceNow dry-run payload when requested."
     value: ${{ steps.assess.outputs.servicenow-preview-path }}
@@ -451,6 +454,7 @@ runs:
         import json
         import os
         from preflightops.changed_files import SCANNER_ORDER
+        from preflightops.monitoring import SCOPE_UNKNOWN
 
         with open(os.environ["PFO_JSON"], encoding="utf-8") as stream:
             report = json.load(stream)
@@ -481,13 +485,15 @@ runs:
             "k8s": coverage("PFO_K8S", "kubernetes", "kubernetes"),
             "monitors": coverage("PFO_MONITORS"),
         }
-        print(level, score, ",".join(scanners), json.dumps(inputs, separators=(",", ":")), sep="|")
+        unknown = any(rule["id"] == SCOPE_UNKNOWN for rule in report["triggered_rules"])
+        print(level, score, ",".join(scanners), json.dumps(inputs, separators=(",", ":")),
+              str(unknown).lower(), sep="|")
         PY
         ); then
           echo "::error::PreflightOps did not produce a valid risk result."
           exit 2
         fi
-        IFS='|' read -r level score scope coverage <<< "$result"
+        IFS='|' read -r level score scope coverage unknown <<< "$result"
         case "$level:$cli_exit" in
           LOW:0) lv=0 ;;
           MEDIUM:0) lv=1 ;;
@@ -574,6 +580,7 @@ runs:
           echo "assessment-ticket-summary-path=$PFO_ASSESSMENT_TICKET_SUMMARY"
           echo "scanner-scope=$scope"
           echo "scanner-coverage=$coverage"
+          echo "monitor-scope-unknown=$unknown"
           if [ "$servicenow_dry_run" = "true" ]; then
             echo "servicenow-preview-path=$PFO_SERVICENOW_PREVIEW"
           else
@@ -583,6 +590,13 @@ runs:
 
         echo "PreflightOps risk: $level ($score/100)"
         echo "PreflightOps scanner coverage: $coverage"
+
+        if [ "$unknown" = true ]; then
+          echo "::warning::Monitoring scope is unknown. Do not proceed without resolving the evidence."
+          if [ "$th" -ne 99 ]; then
+            exit 1
+          fi
+        fi
 
         # Gate the job based on fail-on.
         if [ "$lv" -ge "$th" ]; then

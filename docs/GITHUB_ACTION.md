@@ -213,7 +213,7 @@ is an input error (exit 2), including with `fail-on: none`. A missing manifest
 explicitly supplied as `changed-files` is also an error. An invalid threshold,
 an unknown risk level or an inconsistent CLI result fails the step.
 
-Two additional outputs describe the assessment inputs. Check them before
+Three additional outputs describe the assessment inputs. Check them before
 using a completed job as evidence of scanner coverage.
 
 - `change-detection` reports `provided`, `detected`, `disabled`,
@@ -225,6 +225,10 @@ using a completed job as evidence of scanner coverage.
   `inferred-only` for structured analysis. Multiple candidate plans require
   an explicit selection. The status describes input selection, not the
   completeness, validity period or business relevance of the evidence.
+- `monitor-scope-unknown` is `true` when required monitoring scope cannot
+  be established. This prevents a passing risk gate even at low risk.
+  With `fail-on: none`, the run can finish for observation and emits a
+  warning. Successful execution in that mode never authorizes deployment.
 
 For migration, remove placeholder paths or generate the files before this step.
 On rollback, restore the previous approved revision and verify input presence

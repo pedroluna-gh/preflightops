@@ -148,3 +148,14 @@ def test_duplicate_native_controls_still_fail_closed():
             {"risk_score": 0, "risk_level": "LOW", "missing_controls": ["owner", "owner"]},
             additional_controls=[native, native],
         )
+
+
+def test_unknown_monitor_scope_overrides_a_low_risk_summary_without_inflating_risk():
+    legacy = assess_risk(LOW_RISK_SERVICES, LOW_RISK_CHANGE, policy=load_policy_pack("travel"))
+    assert (legacy["risk_level"], legacy["risk_score"]) == ("LOW", 25)
+    assert legacy["recommendation"].startswith("Do not proceed")
+    technical = legacy["decision_record"]["technical_recommendation"]
+    assert technical["recommendation"] == legacy["recommendation"]
+    contract = _adapt({**legacy, "recommendation": "Proceed with normal deployment process."})
+    assert contract["recommendation"]["action"] == "DO_NOT_PROCEED"
+    assert contract["recommendation"]["summary"] == legacy["recommendation"]
