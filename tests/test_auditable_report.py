@@ -5,6 +5,7 @@ import datetime as dt
 import json
 import socket
 from pathlib import Path
+from string import ascii_lowercase
 
 import jsonschema
 import pytest
@@ -68,7 +69,7 @@ def _observation(
 
 def _assessment(*, secret_text: bool = False, human_decision: HumanDecision | None = None):
     risky = (
-        "Bearer abcdefghijklmnopqrstuvwxyz <script>alert(1)</script> | injected\nheading"
+        f"Bearer {ascii_lowercase} <script>alert(1)</script> | injected\nheading"
         if secret_text
         else None
     )
@@ -109,10 +110,12 @@ def test_report_is_deterministic_strict_and_matches_schema():
     jsonschema.validate(first, schema, format_checker=jsonschema.FormatChecker())
 
 
-def test_golden_report_bytes_are_stable():
-    expected = (
-        ROOT / "tests" / "fixtures" / "reports" / "assessment-report-v1.golden.json"
-    ).read_bytes()
+@pytest.mark.parametrize("producer", ["0.4.2", "0.5.0rc1"])
+def test_golden_report_bytes_are_stable(monkeypatch, producer):
+    if producer == "0.4.2":
+        monkeypatch.setattr("preflightops.assessment.__version__", producer)
+    name = "assessment-report-v1" if producer == "0.4.2" else f"assessment-report-v1-{producer}"
+    expected = (ROOT / "tests" / "fixtures" / "reports" / f"{name}.golden.json").read_bytes()
     assert serialize_auditable_report_v1(build_auditable_report_v1(_assessment())) == expected
 
 
@@ -180,7 +183,7 @@ def test_redaction_and_markdown_escaping_remove_adversarial_content():
     ticket_summary = render_ticket_summary_v1(report)
     combined = json_bytes.decode() + markdown + pr_summary + ticket_summary
 
-    assert "abcdefghijklmnopqrstuvwxyz" not in combined
+    assert ascii_lowercase not in combined
     assert "Bearer [redacted]" in combined
     assert "<script>" not in markdown
     assert "&lt;script&gt;" in markdown
@@ -192,7 +195,7 @@ def test_redaction_and_markdown_escaping_remove_adversarial_content():
     "url",
     [
         "http://example.test/report",
-        "https://user:password@example.test/report",
+        "https://operator@example.test/report",
         "https://example.test/report?token=secret",
         "https://example.test/report#private",
         "javascript:alert(1)",

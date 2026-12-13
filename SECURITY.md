@@ -12,6 +12,7 @@ PreflightOps is currently in early development.
 
 | Version | Supported |
 |---|---|
+| 0.5.0rc1 | Evaluation build only. Report findings privately. |
 | 0.4.x | Yes |
 | 0.3.x | Yes |
 | 0.2.x | Security fixes only |

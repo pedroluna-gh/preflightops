@@ -95,10 +95,12 @@ def test_contract_is_deterministic_strict_and_matches_schema():
     assert first["assessment_id"].endswith(first["integrity"]["value"])
 
 
-def test_golden_contract_bytes_are_stable():
-    expected = (
-        ROOT / "tests" / "fixtures" / "assessment" / "assessment-v1.golden.json"
-    ).read_bytes()
+@pytest.mark.parametrize("producer", ["0.4.2", "0.5.0rc1"])
+def test_golden_contract_bytes_are_stable(monkeypatch, producer):
+    if producer == "0.4.2":
+        monkeypatch.setattr("preflightops.assessment.__version__", producer)
+    name = "assessment-v1" if producer == "0.4.2" else f"assessment-v1-{producer}"
+    expected = (ROOT / "tests" / "fixtures" / "assessment" / f"{name}.golden.json").read_bytes()
     assert serialize_assessment_v1(_assessment()) == expected
 
 

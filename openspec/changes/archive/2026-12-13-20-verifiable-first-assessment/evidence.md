@@ -12,3 +12,9 @@ El mismo caso y contexto conservaron los bytes. La omisión de alcance y los est
 El intercambio de documentos del mismo servicio, una presentación distinta o la alteración del destino impidieron publicar. Se usaron claves Ed25519 temporales y transporte simulado. Un reintento secuencial de la misma propiedad no generó otra escritura. El comportamiento de gateways, concurrencia y consistencia remota sigue sin validación externa.
 
 Para revertir, retirar las opciones nuevas, desactivar el publicador y volver a la revisión aprobada anterior. Preservar la primera presentación, el consentimiento y los plazos de retirada. Conciliar por separado cualquier entrega incierta. La evidencia técnica no concede aprobación de cambios ni acredita eficacia en uso real.
+
+## CI y cierre
+
+Pasaron los 15 controles del [PR 70](https://github.com/pedroluna-gh/preflightops/pull/70#issuecomment-7672030516). Se verificó el árbol completo de la revisión integrada `c98cf1cb2b00d350c79056d435be39ee7c01c0f0` y los flujos posteriores en main.
+
+[OpenSSF Scorecard](https://github.com/pedroluna-gh/preflightops/actions/runs/49107989965) · [CI](https://github.com/pedroluna-gh/preflightops/actions/runs/49107990075) · [Security](https://github.com/pedroluna-gh/preflightops/actions/runs/49107990046) · [Fuzzing](https://github.com/pedroluna-gh/preflightops/actions/runs/49107989998)
