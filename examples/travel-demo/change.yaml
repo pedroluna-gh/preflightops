@@ -1,0 +1,17 @@
+change:
+  id: travel-demo
+  service: booking-api
+  environment: production
+  change_type: deployment
+  rollback_plan: >-
+    Booking operations restores the previous release if regional latency exceeds
+    250 ms or confirmations disappear. Reconcile pending bookings before retrying.
+  monitoring_plan:
+    monitor_ids: [booking-latency, booking-confirmations]
+    alerts: [regional-latency, confirmation-missing]
+    validation_window: 15 minutes
+    success_criteria: [Every synthetic booking receives exactly one confirmation.]
+  validation_plan:
+    - Verify availability and p95 latency in each region.
+    - Check one confirmation per accepted synthetic booking.
+    - Ask the service owner to review the next ring after the observation period.

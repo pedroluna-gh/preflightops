@@ -1,0 +1,8 @@
+services:
+  - name: booking-api
+    environment: production
+    owner: booking-operations
+    criticality: high
+    tier: tier-1
+    runbook: runbooks/restore-booking
+    business_impact: Customers may lose availability or receive no confirmation.

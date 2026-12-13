@@ -9,6 +9,24 @@ keep running locally in a transparent and explainable way.
 Priorities and timing may change based on community feedback — open an issue to
 suggest or upvote an item.
 
+## Evaluation build 0.5.0rc1
+
+The numbered feature milestones below describe planning history. The
+[consumer guide](CONSUMER_INSTALL.md) and [workflow](GITHUB_ACTION.md)
+identify the current evaluation revision. A release still requires approval.
+
+| Stage | Available for evaluation | Remaining evidence |
+| --- | --- | --- |
+| [19](https://github.com/pedroluna-gh/preflightops/pull/69) | Explicit scanner coverage, scoped monitors and repeated findings | Consumer validation against representative inputs |
+| [20](https://github.com/pedroluna-gh/preflightops/pull/70) | First assessment, bound evidence, preview and private metrics | Sandbox reconciliation, independent authorization and real follow-up |
+| [21](https://github.com/pedroluna-gh/preflightops/pull/71) | Read-only workflow, locked offline kit and technical license inventory | Human license and release review, independent adoption and recovery |
+| 22 | [Travel scenarios](TRAVEL_DEMO.md), [protocol readiness](OBSERVATION_READINESS.md) and [technical completion](RELIABILITY_WINDOW.md) | Signatures, voluntary participation and real measurements |
+
+Keep observation private and advisory. Pause on a missed critical issue,
+unexpected publication, lost consent or misleading success. Never promote
+a deployment from synthetic results. Follow the [pilot runbook](PILOT_RUNBOOK.md)
+for sampling, review and seven-day follow-up.
+
 ## Recently completed for v0.4
 
 - Bounded Terraform JSON 1.x parsing with sensitive-safe resource/action evidence.

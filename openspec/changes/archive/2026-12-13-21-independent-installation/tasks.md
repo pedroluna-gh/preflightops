@@ -7,4 +7,4 @@
 ## 2. Controles
 
 - [x] 2.1 Probar los errores, verificar la suite y validar OpenSpec y paquete.
-- [ ] 2.2 Registrar CI verde antes de avanzar.
+- [x] 2.2 Registrar CI verde antes de avanzar.

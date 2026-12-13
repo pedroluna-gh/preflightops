@@ -1,0 +1,15 @@
+regions:
+  north: {p95_ms: 145, availability_bps: 9995}
+  south: {p95_ms: 430, availability_bps: 9994}
+booking: {api_status: 200, accepted: 10, confirmed: 9}
+rings:
+  - name: canary
+    health: healthy
+    minutes: 15
+    owner: booking-operations
+    recovery: restore-previous
+  - name: limited
+    health: healthy
+    minutes: 8
+    owner: booking-operations
+    recovery: restore-previous

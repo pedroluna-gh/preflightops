@@ -121,9 +121,10 @@ PreflightOps currently:
 - runs locally;
 - does not require a database;
 - does not call external APIs during the default offline assessment path;
-- can read bounded filename/status metadata from GitHub in pull-request Action
-  runs; it never requests patches and can be disabled with
-  `auto-detect-changes: false`;
+- can request a bounded file listing in pull-request Action runs. GitHub
+  responses may include patch data in memory. The manifest keeps filename and
+  status. Use `auto-detect-changes: false` and approved local inputs to avoid
+  requesting the listing.
 - calls ServiceNow or Jira only when a live integration is explicitly enabled;
 - validates ServiceNow HTTPS origins before reading credentials, refuses
   cross-origin redirects, and requires an explicit allowlist for custom hosts;
