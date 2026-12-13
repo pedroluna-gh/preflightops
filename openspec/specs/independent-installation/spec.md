@@ -33,3 +33,17 @@ El consumidor SHALL poder seleccionar la revisión y reutilizar datos del cambio
 
 - **WHEN** se retire el flujo de evaluación
 - **THEN** se conserva la decisión humana y se puede restaurar la revisión aprobada anterior
+
+### Requirement: Ejemplos de Marketplace y evaluación
+
+La documentación SHALL identificar la versión publicada antes de presentar la compilación en evaluación y fijar una revisión inmutable por canal.
+
+#### Scenario: Instalación desde Marketplace
+
+- **WHEN** un consumidor copie el primer flujo del README
+- **THEN** ejecutará la Action publicada con entradas compatibles, permisos de lectura y sin secretos de integración
+
+#### Scenario: Evaluación de una revisión nueva
+
+- **WHEN** se actualicen las referencias del flujo de evaluación, la guía, la aplicación local o la CLI
+- **THEN** los ejemplos de evaluación apuntarán a la misma revisión y seguirán identificados como pendientes de publicación
