@@ -126,8 +126,15 @@ versions, mitigation and verification steps.
 
 ## Release approval checklist
 
-The license review in `security/license-review.json` is currently pending;
-see `docs/LICENSE_REVIEW.md` for collected evidence and unresolved items.
+Read the current disposition in `security/license-review.json` and
+[technical review](LICENSE_REVIEW.md). Run the publication check below on
+the intended revision **before creating the protected tag**. The release
+runner repeats it before publishing.
+
+```console
+python scripts/license_review.py security/license-review.json --publishing
+```
+
 CI may validate a pending tracking record without authorizing release. The
 publishing step separately requires `scripts/license_review.py ... --publishing`,
 which rejects pending/rejected, stale-lock, future-dated or expired approval.
@@ -157,6 +164,26 @@ Stage 15 tooling is additive and does not change assessment contracts or require
 consumer migration. Existing releases are not retroactively claimed reproducible
 or attested; those assertions require their own evidence. No new version is
 published merely by merging these gates.
+
+### Checkout canary and rollback for 0.5.0
+
+The [canary exercise](CHECKOUT_REHEARSAL.md) compares two isolated CLI
+installations. The previous release is v0.4.2 at
+`18accffd720483bb1fe31999002747845518dd16`. It has source archives only.
+There is no published wheel, checksum file or attestation for that release
+to verify. The rehearsal used its pinned source and a local 0.5.0 wheel.
+Both ran the LOW (exit 0) and CRITICAL (exit 1) examples as expected.
+The earlier version returned LOW for an incomplete production change
+when the staging row came first. Before reverting, require explicit manual
+review of the environment, service row, rollback, alert and validation
+steps. Do not rely on a green workflow as permission to ship.
+
+For 0.5.0, verify the signed merge commit and tag protection before creating
+a release reference. Record the actual tag type. A lightweight tag pointing
+to a verified commit does not provide a separate tag signature. After the
+protected workflow completes, verify all six assets, the identity of the
+workflow and a clean installation. Check the Marketplace selector separately
+and pin its examples to the verified release commit.
 
 ### Local rollback rehearsal
 

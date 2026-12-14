@@ -182,7 +182,7 @@ def render(lock: dict, installed, wheels: Path | None = None) -> str:
         [
             "# Dependency license and notice inventory",
             "",
-            "**Pending human review.** See [review procedure](LICENSE_REVIEW.md).",
+            "See the [review status and distribution scope](LICENSE_REVIEW.md) for this lock.",
             "",
             f"{len(expected)} external identities, {len(found)} installed metadata matches, "
             f"{len(archives)} verified wheels, {len(expected) - len(found) - len(archives)} unavailable. "

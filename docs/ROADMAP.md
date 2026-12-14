@@ -9,11 +9,12 @@ keep running locally in a transparent and explainable way.
 Priorities and timing may change based on community feedback — open an issue to
 suggest or upvote an item.
 
-## Evaluation build 0.5.0rc1
+## Version 0.5.0
 
 The numbered feature milestones below describe planning history. The
 [consumer guide](CONSUMER_INSTALL.md) and [workflow](GITHUB_ACTION.md)
-identify the current evaluation revision. A release still requires approval.
+identify the installation paths. The [checkout canary](CHECKOUT_REHEARSAL.md)
+exercises production scope and missing controls before adoption.
 
 | Stage | Available for evaluation | Remaining evidence |
 | --- | --- | --- |

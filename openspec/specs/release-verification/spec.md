@@ -7,6 +7,16 @@ sin confundir integridad, reproducibilidad, identidad del publicador y aprobaci�
 
 ## Requirements
 
+### Requirement: Versión de distribución verificable antes de la instalación
+
+El flujo de publicación SHALL comparar el tag con la versión única del paquete
+en un intérprete aislado antes de instalar dependencias externas.
+
+#### Scenario: Verificación en un ejecutor recién creado
+
+- **WHEN** el ejecutor dispone de Python pero todavía no de PyYAML ni cryptography
+- **THEN** acepta sólo el tag exacto de la versión y conserva todos los controles de publicación posteriores
+
 ### Requirement: Release artifacts are verifiable offline
 
 PreflightOps SHALL producir un bundle con distribuciones, inventario SBOM y

@@ -1,7 +1,7 @@
 # Offline CLI installation
 
 Use this procedure to evaluate the PreflightOps CLI on a restricted network.
-The current candidate is `0.5.0rc1`. A successful installation demonstrates
+The example uses `0.5.0`. A successful installation demonstrates
 that the local kit works on the tested host. Publication, license clearance
 and production adoption require their own decisions.
 
@@ -38,7 +38,7 @@ uv export --locked --no-dev --no-emit-project --format requirements-txt \
   --output-file .runtime-requirements.txt
 python -m pip download --only-binary=:all: --no-deps --require-hashes \
   --requirement .runtime-requirements.txt --dest "$kit"
-cp dist/preflightops-0.5.0rc1-py3-none-any.whl "$kit/"
+cp dist/preflightops-0.5.0-py3-none-any.whl "$kit/"
 ```
 
 Only PreflightOps, cryptography, cffi, pycparser and PyYAML belong in the

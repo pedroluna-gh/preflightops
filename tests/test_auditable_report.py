@@ -10,7 +10,7 @@ from string import ascii_lowercase
 import jsonschema
 import pytest
 
-from preflightops import cli
+from preflightops import __version__, cli
 from preflightops.assessment import (
     AssessmentContext,
     ControlObservation,
@@ -110,9 +110,9 @@ def test_report_is_deterministic_strict_and_matches_schema():
     jsonschema.validate(first, schema, format_checker=jsonschema.FormatChecker())
 
 
-@pytest.mark.parametrize("producer", ["0.4.2", "0.5.0rc1"])
+@pytest.mark.parametrize("producer", ["0.4.2", "0.5.0rc1", __version__])
 def test_golden_report_bytes_are_stable(monkeypatch, producer):
-    if producer == "0.4.2":
+    if producer != __version__:
         monkeypatch.setattr("preflightops.assessment.__version__", producer)
     name = "assessment-report-v1" if producer == "0.4.2" else f"assessment-report-v1-{producer}"
     expected = (ROOT / "tests" / "fixtures" / "reports" / f"{name}.golden.json").read_bytes()

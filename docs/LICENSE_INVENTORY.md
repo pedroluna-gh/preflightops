@@ -1,6 +1,6 @@
 # Dependency license and notice inventory
 
-**Pending human review.** See [review procedure](LICENSE_REVIEW.md).
+See the [review status and distribution scope](LICENSE_REVIEW.md) for this lock.
 
 100 external identities, 94 installed metadata matches, 6 verified wheels, 0 unavailable. Found 222 candidate notice files. 2 matching distributions had no candidate files.
 
