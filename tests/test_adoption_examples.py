@@ -1,4 +1,4 @@
-"""Keep the public consumer examples pinned separately for the release and preview."""
+"""Verify that every installation route points to the same published Action."""
 
 import re
 from pathlib import Path
@@ -10,16 +10,25 @@ from preflightops._version import __version__
 ROOT = Path(__file__).resolve().parents[1]
 
 
-RELEASE = "18accffd720483bb1fe31999002747845518dd16"
+RELEASE = "530bf07ac79730263764986790d891d7992fcc5e"
+TAG = "v0.5.0"
 GUIDE = (ROOT / "docs/GITHUB_ACTION.md").read_text(encoding="utf8")
 README = (ROOT / "README.md").read_text(encoding="utf8")
-PUBLISHED, _, PREVIEW = README.partition("## Preview the next release")
+PUBLISHED, _, ADVISORY = README.partition("## Try it in a pull request")
 
 
 def test_marketplace_example_uses_the_published_action():
-    assert "/releases/tag/v0.4.2" in PUBLISHED
+    if re.fullmatch(r"\d+\.\d+\.\d+", __version__):
+        assert TAG == f"v{__version__}"
+    assert f"/releases/tag/{TAG})" in PUBLISHED
     assert f"/blob/{RELEASE}/action.yml" in PUBLISHED
-    assert __version__ not in PUBLISHED
+    assert f"@{RELEASE} # {TAG}" in PUBLISHED
+    assert f"**{TAG}**" in GUIDE
+    for source in (README, GUIDE):
+        assert "0.5.0rc1" not in source
+        assert "v0.4.2" not in source
+        links = re.findall(r"pedroluna-gh/preflightops/blob/([^/]+)/", source)
+        assert set(links) == {RELEASE}
     example = re.search(r"```yaml\n(.+?)\n```", PUBLISHED, re.DOTALL)
     workflow = yaml.load(example[1], Loader=yaml.BaseLoader)
     assert workflow["on"] == ["pull_request"]
@@ -38,7 +47,7 @@ def test_marketplace_example_uses_the_published_action():
 
 
 def test_consumer_examples_share_a_single_immutable_revision():
-    sources = [PREVIEW, GUIDE]
+    sources = [ADVISORY, GUIDE]
     expressions = r"pedroluna-gh/preflightops(?:\.git|/\.github/workflows/read-only-review\.yml)?@([^\s\x60\x22]+)"
     refs = set()
     for source in sources:
@@ -54,12 +63,9 @@ def test_consumer_examples_share_a_single_immutable_revision():
             "services": "services.yaml",
         }
         assert "secrets" not in example[1]
-    assert len(refs) == 1
-    (revision,) = refs
-    assert revision != RELEASE
-    assert __version__ in PREVIEW and __version__ in GUIDE
-    archives = re.findall(r"pedroluna-gh/preflightops/archive/([^/\s)]+)\.zip", PREVIEW)
-    assert archives == [revision, revision]
+    assert refs == {RELEASE}
+    archives = re.findall(r"pedroluna-gh/preflightops/archive/([^/\s)]+)\.zip", README)
+    assert archives == [RELEASE, RELEASE]
 
 
 def test_adoption_guides_are_in_the_repository():
@@ -70,6 +76,7 @@ def test_adoption_guides_are_in_the_repository():
         "docs/OFFLINE_INSTALL.md",
         "docs/CONSUMER_INSTALL.md",
         "docs/CHANGE_DRAFT.md",
+        "docs/CHECKOUT_REHEARSAL.md",
         ".github/ISSUE_TEMPLATE/synthetic-change.md",
     ):
         assert (ROOT / path).is_file()

@@ -20,7 +20,7 @@ exercises production scope and missing controls before adoption.
 | --- | --- | --- |
 | [19](https://github.com/pedroluna-gh/preflightops/pull/69) | Explicit scanner coverage, scoped monitors and repeated findings | Consumer validation against representative inputs |
 | [20](https://github.com/pedroluna-gh/preflightops/pull/70) | First assessment, bound evidence, preview and private metrics | Sandbox reconciliation, independent authorization and real follow-up |
-| [21](https://github.com/pedroluna-gh/preflightops/pull/71) | Read-only workflow, locked offline kit and technical license inventory | Human license and release review, independent adoption and recovery |
+| [21](https://github.com/pedroluna-gh/preflightops/pull/71) | Read-only workflow, locked offline kit and technical license inventory | Independent adoption and recovery exercises. See the [distribution boundary](LICENSE_REVIEW.md#distribution-boundary) |
 | 22 | [Travel scenarios](TRAVEL_DEMO.md), [protocol readiness](OBSERVATION_READINESS.md) and [technical completion](RELIABILITY_WINDOW.md) | Signatures, voluntary participation and real measurements |
 
 Keep observation private and advisory. Pause on a missed critical issue,
@@ -56,7 +56,7 @@ Contract v2, signed hierarchical policy/waiver verification, production-grade
 CMDB context and organization-scale delivery. PreflightOps remains evidence-only
 and never becomes the CAB or ITSM workflow authority.
 
-## v0.6 — Authenticated Evidence Contract v2 (implemented, unreleased)
+## v0.5.0 — Authenticated Evidence Contract v2
 
 - Ed25519-signed DSSE envelope with an in-toto Statement.
 - Signed organization, repository, commit, ref, workflow/run/actor, service,
@@ -106,7 +106,7 @@ and never becomes the CAB or ITSM workflow authority.
 - Automatic selection of unambiguous structured plan/manifest inputs.
 - Dedicated compact Markdown for idempotent PR comments.
 
-## v0.4 — Verified ServiceNow evidence delivery (current)
+## v0.4 — Verified ServiceNow evidence delivery
 
 - Enrich an existing Change and fail closed when its reference is missing.
 - Keep ServiceNow workflow state, approvals, assignments, and closure outside
@@ -114,7 +114,7 @@ and never becomes the CAB or ITSM workflow authority.
 - Attach structured evidence and verify both records and attachments.
 - Support a network-free preview and environment-protected live demo.
 
-## v0.5 — ServiceNow enterprise adapter v2 (implemented, unreleased)
+## v0.5.0 — ServiceNow enterprise adapter v2
 
 - Default to enriching an existing Change by number/sys_id.
 - Use an instance-side Evidence Gateway with field allowlist, unique delivery
@@ -130,7 +130,7 @@ ACL/index deployment and authorized sandbox ATF/E2E remain customer environment 
 not repository runtime work. See the [enterprise golden path](SERVICENOW_ENTERPRISE_GOLDEN_PATH.md)
 and [runbook](SERVICENOW_ENTERPRISE_RUNBOOK.md).
 
-## Next — Policy governance and verified exceptions (implemented, unreleased)
+## v0.5.0 — Policy governance and verified exceptions
 
 - Signed hierarchical policy bundles with mandatory/non-reducible controls.
 - Offline, scoped and expiring Waiver Contract v1 verification.
@@ -164,7 +164,7 @@ change to deployment gates. Adoption and accuracy in the field await a real coho
 
 Stage 18 completed the [final maturity review](FINAL_MATURITY_REVIEW.md). The
 December 2026 assessment found reproducible engineering results. Field accuracy,
-sustained reliability, independent review and release evidence remain open.
+sustained reliability and independent review remain open. See the [v0.5.0 release](https://github.com/pedroluna-gh/preflightops/releases/tag/v0.5.0) for the distribution artifacts.
 Participants can now [record a private observation](PILOT_RUNBOOK.md#registro-privado-por-cambio)
 in a personal installation. Each record pairs the initial recommendation with a
 blind human judgment and a seven-day follow-up.
