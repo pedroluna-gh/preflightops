@@ -1,12 +1,12 @@
 # GitHub Action Usage
 
-For the published **v0.4.2** Action, start with the [Marketplace workflow](../README.md#install-the-marketplace-action) and its [versioned inputs](https://github.com/pedroluna-gh/preflightops/blob/18accffd720483bb1fe31999002747845518dd16/action.yml). The rest of this guide covers the evaluation build.
+For the published **v0.5.0** Action, start with the [Marketplace workflow](../README.md#install-the-marketplace-action) and its [versioned inputs](https://github.com/pedroluna-gh/preflightops/blob/530bf07ac79730263764986790d891d7992fcc5e/action.yml).
 
 ## Example workflow
 
 Save this as `.github/workflows/preflightops.yml` in the consuming repository.
 
-Use the [read-only workflow](https://github.com/pedroluna-gh/preflightops/blob/0b9b9ebfcc044a90b31d7c53c2d84ec853daf7fb/.github/workflows/read-only-review.yml) on GitHub Cloud with synthetic or approved files. It evaluates explicit inputs and writes a short visible job summary. The pinned example uses **0.5.0rc1**. For 0.5.0, specify the target environment and review [production scope](SCHEMA.md#check-the-deployment-target) before upgrading.
+Use the [read-only workflow](https://github.com/pedroluna-gh/preflightops/blob/530bf07ac79730263764986790d891d7992fcc5e/.github/workflows/read-only-review.yml) on GitHub Cloud with synthetic or approved files. It evaluates explicit inputs and writes a short visible job summary. The example pins v0.5.0. Specify the target environment and review [production scope](SCHEMA.md#check-the-deployment-target) before upgrading.
 
 ```yaml
 name: Advisory change review
@@ -15,7 +15,7 @@ permissions:
   contents: read
 jobs:
   assess:
-    uses: pedroluna-gh/preflightops/.github/workflows/read-only-review.yml@0b9b9ebfcc044a90b31d7c53c2d84ec853daf7fb
+    uses: pedroluna-gh/preflightops/.github/workflows/read-only-review.yml@530bf07ac79730263764986790d891d7992fcc5e
     with:
       services: services.yaml
       change: change.yaml
@@ -78,7 +78,7 @@ The composite Action sets up Python, installs the package, runs the assessment a
 `scanner-scope` (a comma-separated list such as `terraform,kubernetes`), and
 `servicenow-preview-path`, `evidence-v2-path`, and `evidence-v1-path`.
 
-### Coverage checks on the development branch
+### Coverage checks
 
 Leave unused scanner inputs blank. When a path is supplied for `terraform`,
 `terraform-json`, `k8s` or `monitors`, a missing, unreadable or empty file
@@ -109,7 +109,7 @@ and scope independently until the coverage checks are restored.
 
 ### First assessment and independent delivery
 
-On the development branch, `assessment-output` creates a new canonical
+`assessment-output` creates a new canonical
 Assessment Contract v1 from the assessment that produced `json-report-path`.
 The file must not exist and must be separate from every other output.
 `assessment-contract-path` points to it. Set `assessment-change-id` to an
@@ -169,22 +169,22 @@ multiple Terraform plans require an explicit selection.
 
 The action writes `preflightops-comment.md` by default. It contains the risk
 level near the top, a compact summary table, grouped findings, and the top three
-actions. A consuming workflow can idempotently create/update the marked comment
-using the `actions/github-script` example above. The action itself does not
-silently mutate the pull request.
+actions. Publishing the file as a comment requires a separate authorized
+workflow with write permissions. The read-only example above does not
+post or update comments.
 
 Set `html-output: preflightops-report.html` to create a self-contained report
 for CAB reviewers. It has no JavaScript, remote CSS, fonts, or runtime
 dependencies and can be uploaded with `actions/upload-artifact` alongside the
 Markdown and JSON reports.
 
-### Safe example (offline ticket summary)
+### Generate a local ticket summary
 
-This stays fully offline — it generates the report and a copy/paste-ready change
-ticket summary, with no outbound calls:
+The setup downloads dependencies. With discovery disabled, the assessment and
+ticket generation run locally without contacting a ticketing system.
 
 ```yaml
-- uses: pedroluna-gh/preflightops@0b9b9ebfcc044a90b31d7c53c2d84ec853daf7fb
+- uses: pedroluna-gh/preflightops@530bf07ac79730263764986790d891d7992fcc5e
   with:
     services: services.yaml
     change: change.yaml
@@ -220,13 +220,22 @@ k8s.yaml        # optional
 
 ---
 
-## Exit codes
+## CLI and Action exit codes
+
+The CLI uses these codes for the standard local assessment.
 
 | Exit code | Meaning |
 |---:|---|
 | 0 | Risk level is not CRITICAL. |
 | 1 | Risk level is CRITICAL. |
 | 2 | Input, YAML, or runtime error. |
+
+The composite Action applies the configured `fail-on` threshold separately.
+For example, a MEDIUM assessment passes at `critical` and fails at `medium`.
+At `none`, even a CRITICAL assessment can finish successfully. Review the
+score and findings before deploying. Unknown monitor scope fails an enforced
+gate. Missing required files and ambiguous inputs stop the step even in
+advisory mode. See the [checkout canary rehearsal](CHECKOUT_REHEARSAL.md).
 
 ---
 

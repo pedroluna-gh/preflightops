@@ -4,6 +4,10 @@ GitHub renders the repository README and its relative image links in the [Market
 
 ## Current captures
 
+The v0.5.0 release checks reproduced the score, categories and findings below.
+The original captures remain in use. Their source revision is recorded here
+so a screenshot cannot be mistaken for evidence from a production deployment.
+
 Both images show the local **0.5.0rc1** web app and its built-in **Critical Risk Example**. The source was [f73068a](https://github.com/pedroluna-gh/preflightops/tree/f73068afe70e7b6d728c097cda142a1c5b9a1fa5) with Python 3.12 and Streamlit 1.67.0 from the lockfile. No private pilot or remote integration is needed.
 
 | Image | What to verify |
