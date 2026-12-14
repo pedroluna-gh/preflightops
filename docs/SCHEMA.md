@@ -120,7 +120,10 @@ change:
 Starting with 0.5.0, specify the target environment even when a service has one
 catalog entry. The engine recognizes `prod` and `production` regardless of
 case or surrounding whitespace. Use `production` in new files, policies and
-waivers. Review previously signed scopes before migration. Custom environment
+waivers. Review previously signed scopes before migration. A matching policy
+overlay scoped only to `prod` stops assessment. Reconcile it with the
+`production` rules, test the resolved weights and re-sign the intended policy.
+Do not reuse an old signature on an edited policy. Custom environment
 identifiers are matched exactly. A single service entry without an environment
 remains usable for shared controls.
 
@@ -128,6 +131,11 @@ For a service that runs in both staging and production, give each entry an
 explicit environment. A missing or unknown target, conflicting scope, or two
 matching entries stop assessment with CLI exit 2. Correct the inputs and run
 again. Discard output files from prior attempts when a run fails.
+
+Use unique string keys in the catalog, change and monitor inventory. Expand
+YAML merge keys into explicit fields before upgrading. Ordinary bounded
+aliases remain supported. If criticality is present, specify `low`, `medium`,
+`high` or `critical`. A boolean or misspelled value stops assessment.
 
 A dashboard with a blank alert does not establish two monitoring fields.
 A list containing only null values or whitespace does not establish validation.

@@ -233,10 +233,12 @@ def assess_risk(
         )
 
     # 2. critical-service
-    criticality = service.get("criticality") or ""
+    criticality = service.get("criticality", "")
     if not isinstance(criticality, str):
         raise ValueError("Service criticality must be text.")
     criticality = criticality.strip().lower()
+    if "criticality" in service and criticality not in {"low", "medium", "high", "critical"}:
+        raise ValueError("Service criticality must be low, medium, high or critical.")
     if criticality in ("high", "critical"):
         _rule(
             triggered,

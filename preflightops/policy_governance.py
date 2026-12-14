@@ -431,6 +431,16 @@ def resolve_policy_bundle(bundle: dict, context: dict[str, str]) -> dict:
     for overlay in sorted(spec["overlays"], key=lambda item: (item["priority"], item["id"])):
         if not _matches(overlay["match"], context):
             continue
+        # Never expand the authority of a signed prod-only overlay to production.
+        environments = overlay["match"].get("environment", [])
+        if (
+            str(context.get("environment", "")).lower() in {"production", "prod"}
+            and "prod" in environments
+            and "production" not in environments
+        ):
+            raise ValueError(
+                "Ambiguous prod policy scope. Review the overlay and use production explicitly."
+            )
         for section, value in overlay["apply"].items():
             if isinstance(value, dict):
                 for key, item in value.items():

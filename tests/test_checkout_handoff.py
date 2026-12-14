@@ -74,6 +74,31 @@ def test_duplicate_and_unscoped_catalog_rows_never_win_by_position(other):
         assess_risk(services, doc)
 
 
+@pytest.mark.parametrize("bad", [False, 0, [], None, "hihg", " "])
+def test_invalid_criticality_cannot_remove_production_risk(bad):
+    services, doc = handoff()
+    correct(doc["change"])
+    services["services"][1]["criticality"] = bad
+    with pytest.raises(ValueError, match="criticality"):
+        assess_risk(services, doc)
+
+
+@pytest.mark.parametrize("field", ["environment", "service", "rollback_plan"])
+def test_repeated_change_fields_cannot_replace_the_real_target(tmp_path, capsys, field):
+    services, doc = handoff()
+    correct(doc["change"])
+    catalog = tmp_path / "catalog.yaml"
+    change = tmp_path / "change.yaml"
+    report = tmp_path / "report.md"
+    catalog.write_text(yaml.safe_dump(services), encoding="utf-8")
+    change.write_text(yaml.safe_dump(doc) + f"  {field}: private-canary-value\n", encoding="utf-8")
+    args = ["--services", str(catalog), "--change", str(change), "--output", str(report)]
+    assert cli.main(args) == 2
+    error = capsys.readouterr().err
+    assert "unique" in error and "private-canary-value" not in error
+    assert not report.exists()
+
+
 def test_alias_is_bound_to_the_production_monitor_only():
     _, doc = handoff()
     change = doc["change"]
@@ -123,3 +148,11 @@ def test_streamlit_drops_previous_result_when_environment_is_ambiguous():
     run()
     assert "result" not in app.session_state
     assert any("Ambiguous service catalog" in error.value for error in app.error)
+    services["services"].pop()
+    run()
+    assert app.session_state["result"]["risk_score"] == 45
+    duplicate = yaml.safe_dump(doc) + "  environment: staging\n"
+    app.text_area(key="change_input").set_value(duplicate)
+    next(b for b in app.button if b.label == "Run Risk Assessment").click().run()
+    assert not app.exception and "result" not in app.session_state
+    assert any("unique" in e.value for e in app.error)

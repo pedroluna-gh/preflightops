@@ -6,7 +6,7 @@ For the published **v0.4.2** Action, start with the [Marketplace workflow](../RE
 
 Save this as `.github/workflows/preflightops.yml` in the consuming repository.
 
-Use the [read-only workflow](https://github.com/pedroluna-gh/preflightops/blob/0b9b9ebfcc044a90b31d7c53c2d84ec853daf7fb/.github/workflows/read-only-review.yml) on GitHub Cloud with synthetic or approved files. It evaluates explicit inputs and writes a short visible job summary. The pinned source is **0.5.0rc1**, an evaluation build pending release approval.
+Use the [read-only workflow](https://github.com/pedroluna-gh/preflightops/blob/0b9b9ebfcc044a90b31d7c53c2d84ec853daf7fb/.github/workflows/read-only-review.yml) on GitHub Cloud with synthetic or approved files. It evaluates explicit inputs and writes a short visible job summary. The pinned example uses **0.5.0rc1**. For 0.5.0, specify the target environment and review [production scope](SCHEMA.md#check-the-deployment-target) before upgrading.
 
 ```yaml
 name: Advisory change review

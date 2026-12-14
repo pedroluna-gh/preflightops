@@ -160,6 +160,27 @@ def test_mandatory_control_cannot_be_weakened():
         validate_policy_bundle(bundle, for_assessment=False)
 
 
+@pytest.mark.parametrize("target", ["production", "prod"])
+def test_signed_alias_overlay_cannot_weaken_production_at_another_priority(target):
+    doc = _bundle()
+    doc["spec"]["overlays"][0]["apply"]["risk_weights"]["production-change"] = 70
+    doc["spec"]["overlays"].append(
+        {
+            "id": "old-prod",
+            "priority": 15,
+            "match": {"environment": "prod"},
+            "apply": {"risk_weights": {"production-change": 5}},
+        }
+    )
+    private, public = _keys()
+    signed = sign_governance_document(doc, private, "policy-key")
+    validated = validate_policy_bundle(signed, public_key=public, at=NOW)
+    with pytest.raises(ValueError, match="prod policy scope"):
+        resolve_policy_bundle(validated, {**_context(), "environment": target})
+    staging = resolve_policy_bundle(validated, {**_context(), "environment": "staging"})
+    assert "old-prod" not in staging["lineage"]
+
+
 def test_same_priority_conflict_is_rejected_deterministically():
     bundle = _bundle()
     bundle["spec"]["overlays"].append(

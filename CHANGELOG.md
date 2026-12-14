@@ -7,7 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Evaluation candidate 0.5.0rc1
+## [0.5.0] - 2026-12-13
+
+### Upgrade notes
+
+- Specify the environment of every change. Production aliases select the
+  production service, even when staging appears first. A missing, conflicting
+  or ambiguous target exits with code 2. Resolve duplicate catalog rows and
+  review environment-specific policies before switching the consumer pin.
+- Expand YAML merges, remove duplicate keys and correct malformed service
+  criticality. Review and re-sign matching production policies scoped only
+  to `prod` before use. Scope changes cannot silently lower production risk.
+- Empty alert entries and null validation steps no longer satisfy the plan
+  checks. See the [checkout canary rehearsal](docs/CHECKOUT_REHEARSAL.md).
+- Keep the previous approved workflow and policy for rollback. Restore
+  v0.4.2 at `18accffd720483bb1fe31999002747845518dd16` only with manual
+  checks for target ambiguity and evidence gaps.
+
+### Changed
 
 - Add explicit scanner coverage, scoped monitoring, stable repeated findings
   and separate exposure from missing controls. A configured missing file now
@@ -17,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now requires `JIRA_ALLOW_CREATE=true`. Resolve duplicate matches manually.
 - Offer a read-only reusable check, local wheel verification, a catalog-based
   draft and a technical license inventory. Use a fresh environment and retain
-  the previous approved revision for recovery. Publication remains gated.
+  the previous approved revision for recovery.
 
 ### Added
 
@@ -249,7 +266,8 @@ Initial public release.
 - **pytest suite** covering the engine, validators, scanners, reports, CLI,
   web app, and the documented example scenarios.
 
-[Unreleased]: https://github.com/pedroluna-gh/preflightops/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/pedroluna-gh/preflightops/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/pedroluna-gh/preflightops/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/pedroluna-gh/preflightops/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/pedroluna-gh/preflightops/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/pedroluna-gh/preflightops/compare/v0.3.0...v0.4.0

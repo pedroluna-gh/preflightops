@@ -79,11 +79,15 @@ jobs:
           enable-cache: false
 
       - name: Verify tag matches package version
-        shell: bash
+        shell: python -I -S {0}
         run: |
-          set -euo pipefail
-          expected="v$(python -c 'from preflightops import __version__; print(__version__)')"
-          test "$GITHUB_REF_NAME" = "$expected"
+          import os
+          from runpy import run_path
+
+          # Dependencies are installed only after this check. Avoid importing the package.
+          version = run_path("preflightops/_version.py")["__version__"]
+          if os.environ["GITHUB_REF_NAME"] != f"v{version}":
+              raise SystemExit("Release tag does not match the package version")
 
       - name: Install frozen build environment
         run: uv sync --locked --all-extras --group quality

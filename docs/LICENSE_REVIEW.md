@@ -9,6 +9,66 @@ the release workflow additionally requires an explicit approved, unexpired
 review (maximum 90 days). A changed lock invalidates prior review. A pending
 record is permitted during development, never for publishing a release.
 
+## Technical notice review for v0.5.0, 2026-12-13
+
+The LF-normalized `uv.lock` SHA-256 is
+`3d06d3259d2166428f2132713788de0927e4b9ed09ad2bef192ed597396d065a`.
+The [inventory](LICENSE_INVENTORY.md) covers 100 external package/version pairs.
+A fresh Windows CPython 3.12 installation matched all 94 applicable inventory
+rows, including 197 notice files and two zero-file records. The supplemental
+CPython 3.11 NumPy wheel was checked again. The five other supplemental rows
+use the existing inventory. The two source archives and supplemental wheel
+below matched the locked sizes and SHA-256 digests and the internal package
+names and versions. Inspection read archive members without executing them.
+
+### Findings for the owner
+
+- **packageurl-python 0.17.6**. The installed `packageurl/__init__.py` embeds
+  the MIT notice. The 50,618-byte source archive contains `mit.LICENSE`
+  (SHA-256 `8e442c79545ac0c0a1a2cf0cf213312a45826acd6cdc6af223447dd5f708ee5d`).
+  Keep that notice with any copy of this component.
+- **Streamlit 1.67.0**. The 10,672,027-byte source archive declares
+  `Apache-2.0` in `PKG-INFO`. The installed and source `streamlit/__init__.py`
+  headers identify Streamlit and Snowflake. Neither the installed record nor
+  the source archive yielded a standalone license or notice file. Review the
+  upstream license, notices and bundled frontend separately before repacking.
+- **Altair 6.2.2 and pandas 2.3.3**. The free-text metadata resolves to
+  three-clause BSD text in `altair-6.2.2.dist-info/licenses/LICENSE` and
+  `pandas-2.3.3.dist-info/LICENSE`. Both address retention of copyright,
+  conditions and disclaimers in source and binary distributions and prohibit
+  endorsement using project or contributor names without permission.
+- **Docutils 0.23**. The exceptions in `licenses/COPYING.rst` under its
+  distribution metadata distinguish public-domain files and BSD components.
+  They identify `math2html.py` and `math.css` as relicensed under BSD-2-Clause
+  for Docutils. The GPL-3.0-or-later Emacs helper `tools/editors/emacs/rst.el`
+  is absent from the installed wheel record. The GPL text is present.
+- **pip 26.2.1**. The 42 records include the project license and authors plus
+  20 vendor notices for 18 components, each mirrored byte-for-byte between
+  `pip/_vendor/` and `pip-26.2.1.dist-info/licenses/src/pip/_vendor/`.
+  Preserve component-specific notices, including the multiple packaging texts.
+- **NumPy 2.4.6 and 2.5.2**. All 20 notice files in the CPython 3.11 and 3.12
+  Windows x64 samples matched byte-for-byte at corresponding paths. Their
+  `licenses/LICENSE.txt` (SHA-256
+  `a804dff0ead9fadc5293456410bcbfc32bf024be9c4513459663fb7b442d2341`)
+  identifies OpenBLAS, LAPACK and the GCC runtime in the bundled DLL.
+  Lines 40–135 list BSD-3-Clause, BSD-3-Clause-Open-MPI and
+  `GPL-3.0-or-later WITH GCC-exception-3.1` respectively.
+
+### Distribution boundary
+
+The proposed release covers PreflightOps source and the Action, its own MIT
+wheel and source distribution, the two SBOMs, build record and checksums.
+The release builder selects project files. Dependencies install separately.
+Keep the project license, inventory and notice references with the evidence.
+Check the final bundle for unexpected dependency payloads before promotion.
+
+The review excludes redistribution of third-party wheels, bundled runtimes,
+mirrors and offline kits. Review actual artifacts and preserve their notices
+before any such delivery. A source pin alone cannot establish the versions
+chosen by a resolver using dependency ranges. Recheck changed dependencies,
+platforms, archives or distribution scope. The owner records the publication
+decision separately in `security/license-review.json`.
+
 ## Candidate inventory, 2026-12-13
 
 The [offline inventory](LICENSE_INVENTORY.md) covers all 100 external package
@@ -19,12 +79,9 @@ remaining metadata, including the CPython 3.11 Windows wheel for numpy 2.4.6.
 The sample contains 222 candidate notice files. This is a technical record
 for review. Redistribution rights still require a human decision.
 
-- Inspect the original artifacts for packageurl-python 0.17.6 and streamlit
-  1.67.0. No candidate files were identified in their install records.
-- Review unresolved labels for altair and pandas, the multiple classifiers
-  for docutils and bundled components in packages such as pip and numpy.
-  Preserve applicable notices and check each wheel and source distribution
-  selected for delivery, including any internal mirror or offline package set.
+The findings above supplement the inventory where installed records lacked
+standalone files, labels differed or components included bundled libraries.
+An internal mirror or offline kit needs its own review.
 
 ### Reproduce offline
 

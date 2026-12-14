@@ -38,7 +38,7 @@ Look for `PreflightOps risk: HIGH (80/100)` in the job log. The sample has a das
 
 ## Preview the next release
 
-**0.5.0rc1 is available for evaluation.** Release approval is pending. The examples and screenshots from here on use the evaluation build. [Return to the published Action](#install-the-marketplace-action).
+**0.5.0 is the next release.** Check [release status](https://github.com/pedroluna-gh/preflightops/releases) before upgrading. The preview workflows and screenshots below use 0.5.0rc1. See the [checkout canary rehearsal](docs/CHECKOUT_REHEARSAL.md) for the production targeting changes in 0.5.0. [Return to the published Action](#install-the-marketplace-action).
 
 The preview adds a read-only pull request summary, per-container Kubernetes checks and a report that separates risk from confidence in the evidence. A missing file explicitly requested by the workflow stops the review. [Explore the Action guide](docs/GITHUB_ACTION.md) or [run the local demo](#quick-demo).
 
@@ -76,7 +76,7 @@ Open the job summary to see the risk level, failed controls and recommendation. 
 
 Open **Voluntary pilot** before running the assessment. The custodian records the first recommendation privately, collects a human judgment before revealing the result and follows up seven full days after deployment. Pending outcomes stay unknown. Keep visible summaries and live integrations disabled during this process.
 
-The [pilot runbook](docs/PILOT_RUNBOOK.md#registro-privado-por-cambio) covers consent, local SQLite storage, withdrawal and follow-up. The [technical completion window](docs/RELIABILITY_WINDOW.md) measures reliability separately from accuracy. [Qualification results](https://github.com/pedroluna-gh/preflightops/pull/73#issuecomment-7672393981) cover synthetic tests. Field accuracy, independent adoption and [license review](docs/LICENSE_REVIEW.md) remain open.
+The [pilot runbook](docs/PILOT_RUNBOOK.md#registro-privado-por-cambio) covers consent, local SQLite storage, withdrawal and follow-up. The [technical completion window](docs/RELIABILITY_WINDOW.md) measures reliability separately from accuracy. [Qualification results](https://github.com/pedroluna-gh/preflightops/pull/73#issuecomment-7672393981) cover synthetic tests. Field accuracy and independent adoption remain open. See the [license review](docs/LICENSE_REVIEW.md) for the scope of distribution.
 
 ## What it checks
 

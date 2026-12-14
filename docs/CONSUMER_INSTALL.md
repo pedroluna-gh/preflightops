@@ -1,6 +1,6 @@
 # Consumer installation and recovery
 
-The evaluation build is 0.5.0rc1. There is no corresponding public release approval. Select a reviewed 40-character source revision. Record its SHA, Python version, lock digest, resolved policy digest, owner, deputy and review expiry in the consumer change register. Recheck private advisories and [license evidence](LICENSE_REVIEW.md) before redistribution.
+For 0.5.0, [check the target environment](SCHEMA.md#check-the-deployment-target) and confirm the published release before switching. Select a reviewed 40-character source revision. Record its SHA, Python version, lock digest, resolved policy digest, owner, deputy and review expiry in the consumer change register. Recheck private advisories and [license evidence](LICENSE_REVIEW.md) before redistribution.
 
 ## Choose the data boundary
 

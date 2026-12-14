@@ -1,9 +1,13 @@
 """Contracts for the enterprise governance and secure release baseline."""
 
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import yaml
+
+from preflightops import __version__
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -44,6 +48,30 @@ def test_security_workflow_is_least_privilege_and_fail_closed():
         for job in workflow["jobs"].values()
         for step in job["steps"]
     )
+
+
+def test_release_tag_check_runs_before_dependencies_and_requires_exact_version(tmp_path):
+    steps = _load("release.yml")["jobs"]["build-attest-release"]["steps"]
+    names = [step["name"] for step in steps]
+    index = names.index("Verify tag matches package version")
+    assert index < names.index("Install frozen build environment")
+    step = steps[index]
+    assert step["shell"] == "python -I -S {0}"
+    script = tmp_path / "verify_tag.py"
+    script.write_text(step["run"], encoding="utf-8")
+    for tag in (f"v{__version__}", __version__, f"v{__version__}rc1", "v0.0.0"):
+        result = subprocess.run(
+            [sys.executable, "-I", "-S", str(script)],
+            cwd=ROOT,
+            env={"GITHUB_REF_NAME": tag},
+            capture_output=True,
+            text=True,
+        )
+        if tag == f"v{__version__}":
+            assert result.returncode == 0, result.stderr
+        else:
+            assert result.returncode != 0
+            assert "Release tag does not match" in result.stderr
 
 
 def test_release_builds_reproducibly_and_attests_exact_bundle():

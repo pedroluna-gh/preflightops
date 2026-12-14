@@ -11,6 +11,7 @@ import streamlit as st
 import yaml
 
 from preflightops import sample_data
+from preflightops.bounded_input import parse_yaml
 from preflightops.integrations import (
     JIRA_API_TOKEN_ENV,
     JIRA_BASE_URL_ENV,
@@ -423,16 +424,16 @@ def main() -> None:
 def _run_assessment() -> None:
     # Parse the service catalog.
     try:
-        services = yaml.safe_load(st.session_state.services_input)
-    except yaml.YAMLError as exc:
+        services = parse_yaml(st.session_state.services_input)
+    except ValueError as exc:
         st.error(f"Service Catalog YAML is invalid: {exc}")
         st.session_state.pop("result", None)
         return
 
     # Parse the change request.
     try:
-        change = yaml.safe_load(st.session_state.change_input)
-    except yaml.YAMLError as exc:
+        change = parse_yaml(st.session_state.change_input)
+    except ValueError as exc:
         st.error(f"Change Request YAML is invalid: {exc}")
         st.session_state.pop("result", None)
         return

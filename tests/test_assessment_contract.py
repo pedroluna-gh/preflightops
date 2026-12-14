@@ -9,6 +9,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 
+from preflightops import __version__
 from preflightops.assessment import (
     AssessmentContext,
     AssessmentContractError,
@@ -95,9 +96,9 @@ def test_contract_is_deterministic_strict_and_matches_schema():
     assert first["assessment_id"].endswith(first["integrity"]["value"])
 
 
-@pytest.mark.parametrize("producer", ["0.4.2", "0.5.0rc1"])
+@pytest.mark.parametrize("producer", ["0.4.2", "0.5.0rc1", __version__])
 def test_golden_contract_bytes_are_stable(monkeypatch, producer):
-    if producer == "0.4.2":
+    if producer != __version__:
         monkeypatch.setattr("preflightops.assessment.__version__", producer)
     name = "assessment-v1" if producer == "0.4.2" else f"assessment-v1-{producer}"
     expected = (ROOT / "tests" / "fixtures" / "assessment" / f"{name}.golden.json").read_bytes()
