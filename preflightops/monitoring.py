@@ -7,6 +7,8 @@ APIs or requires secrets, making it safe for pull requests from forks.
 from typing import Any, TypeGuard
 from urllib.parse import urlparse
 
+from .validators import canonical_environment
+
 SCOPE_UNKNOWN = "monitoring-scope-unknown"
 SCOPE_RECOMMENDATION = (
     "Do not proceed. Verify the monitoring scope and enabled references for this change."
@@ -70,7 +72,13 @@ def _matches_scope(change: dict, monitor: dict) -> bool:
         if not _identifier(value) or value.lower() in {"unknown", "not-provided", "n/a"}:
             return False
         if key in monitor and monitor[key] != value:
-            return False
+            if key == "service":
+                return False
+            try:
+                if canonical_environment(monitor[key]) != canonical_environment(value):
+                    return False
+            except ValueError:
+                return False
     return True
 
 

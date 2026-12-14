@@ -22,10 +22,10 @@ def is_bad_rollback_plan(text) -> bool:
     the previous version, estimated time, or validation. For the MVP we only
     validate length and the presence of obviously vague phrases.
     """
-    if text is None:
+    if not isinstance(text, str):
         return True
 
-    cleaned = str(text).strip()
+    cleaned = text.strip()
 
     # Empty
     if not cleaned:
@@ -43,15 +43,34 @@ def is_bad_rollback_plan(text) -> bool:
     return False
 
 
+def canonical_environment(value: object) -> str:
+    """Reserve production aliases while preserving custom environment identifiers."""
+    if not isinstance(value, str) or value.strip().lower() in {
+        "",
+        "unknown",
+        "not-provided",
+        "n/a",
+        "none",
+        "null",
+        "tbd",
+    }:
+        raise ValueError("Specify a valid target environment for this change and catalog entry.")
+    if value.strip().lower() in {"prod", "production"}:
+        return "production"
+    if value != value.strip():
+        raise ValueError("Remove surrounding whitespace from the environment name.")
+    return value
+
+
+def _has_text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
 def _non_empty(value) -> bool:
-    """Return True if a monitoring-plan field has a meaningful value."""
-    if value is None:
-        return False
-    if isinstance(value, str):
-        return bool(value.strip())
-    if isinstance(value, (list, dict, tuple, set)):
-        return len(value) > 0
-    return True
+    """A field needs actual text. A list of blank placeholders provides no evidence."""
+    if isinstance(value, list):
+        return any(_has_text(item) for item in value)
+    return _has_text(value)
 
 
 def is_monitoring_plan_incomplete(monitoring_plan) -> bool:
@@ -70,5 +89,5 @@ def is_monitoring_plan_incomplete(monitoring_plan) -> bool:
 
 
 def is_validation_plan_valid(validation_plan) -> bool:
-    """A validation plan is valid when it is a non-empty list with >= 1 item."""
-    return isinstance(validation_plan, list) and len(validation_plan) > 0
+    """Require at least one textual validation step."""
+    return isinstance(validation_plan, list) and _non_empty(validation_plan)

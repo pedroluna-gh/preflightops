@@ -62,3 +62,25 @@ El adaptador SHALL preservar cada hallazgo con una identidad única y estable pa
 
 - **WHEN** la entrada nativa del kernel contiene dos controles con el mismo identificador
 - **THEN** se rechaza la entrada sin convertirla en éxito
+
+### Requirement: Selección inequívoca del servicio y el ambiente
+
+El evaluador SHALL resolver el servicio y el ambiente antes de puntuar en la
+CLI, la interfaz local y la simulación de políticas. El orden del catálogo
+no puede alterar los controles ni el impacto. Un catálogo con una única
+entrada para el servicio puede omitir su ambiente.
+
+#### Scenario: Despliegue parcial en producción
+
+- **WHEN** checkout aparece en staging y producción, el cambio indica PROD y los planes contienen sólo valores vacíos
+- **THEN** se usan los controles y el impacto de producción, sin acreditar alertas ni pasos de validación en blanco
+
+#### Scenario: Identidad insuficiente
+
+- **WHEN** el destino no está definido, contradice el catálogo o coincide con dos entradas
+- **THEN** la CLI devuelve 2, la interfaz descarta el puntaje anterior y el usuario debe corregir los datos
+
+#### Scenario: Corrección del plan
+
+- **WHEN** se agregan un procedimiento de recuperación, una alerta y una prueba de compra a un servicio crítico
+- **THEN** se conservan los puntos de producción y criticidad sin aprobar el despliegue automáticamente

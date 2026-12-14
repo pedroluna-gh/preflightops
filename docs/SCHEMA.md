@@ -47,12 +47,12 @@ services:
 
 | Field | Required | Description |
 |---|---:|---|
-| `name` | Yes | Unique service name. Must match `change.service`. |
+| `name` | Yes | Must match `change.service`. Define one entry per service and environment. |
 | `description` | No | Short description of the service. |
 | `owner` | Recommended | Team or person accountable for the service. |
 | `criticality` | Recommended | `low`, `medium`, `high`, or `critical`. |
 | `tier` | No | Internal tier such as `tier-0`, `tier-1`, etc. |
-| `environment` | Recommended | Usual environment where the service runs. |
+| `environment` | For shared names | Must match the change when present. A single legacy service entry may omit this key. |
 | `cloud_provider` | No | AWS, GCP, Azure, on-prem, hybrid, etc. |
 | `runtime` | No | Kubernetes, VM, serverless, bare metal, etc. |
 | `runbook` | Recommended | Path or URL to the operational runbook. |
@@ -104,7 +104,7 @@ change:
 | `id` | Recommended | Change identifier. |
 | `title` | Recommended | Human-readable change title. |
 | `service` | Yes | Must match a service in `services.yaml`. |
-| `environment` | Recommended | `production`, `staging`, etc. |
+| `environment` | Yes | Explicit target. The aliases `prod` and `production` both select production. |
 | `change_type` | Recommended | `deployment`, `infrastructure`, `database`, `security`, or `network`. |
 | `change_class` | Recommended for Policy v2 | External ITSM classification: `normal`, `standard`, or `emergency`. PreflightOps does not reclassify or approve it. |
 | `requested_by` | Recommended | Person or team requesting the change. |
@@ -114,6 +114,24 @@ change:
 | `validation_plan` | Recommended | Post-deploy validation steps. |
 
 ---
+
+## Check the deployment target
+
+Starting with 0.5.0, specify the target environment even when a service has one
+catalog entry. The engine recognizes `prod` and `production` regardless of
+case or surrounding whitespace. Use `production` in new files, policies and
+waivers. Review previously signed scopes before migration. Custom environment
+identifiers are matched exactly. A single service entry without an environment
+remains usable for shared controls.
+
+For a service that runs in both staging and production, give each entry an
+explicit environment. A missing or unknown target, conflicting scope, or two
+matching entries stop assessment with CLI exit 2. Correct the inputs and run
+again. Discard output files from prior attempts when a run fails.
+
+A dashboard with a blank alert does not establish two monitoring fields.
+A list containing only null values or whitespace does not establish validation.
+Use the [checkout canary rehearsal](CHECKOUT_REHEARSAL.md) to check both cases.
 
 ## Good rollback plan
 
