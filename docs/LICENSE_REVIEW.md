@@ -1,7 +1,12 @@
 # License review status
 
-Status: **pending**, not cleared for release publication. Owner: `pedroluna-gh`.
-This is a technical inventory/review process, not a legal compliance certificate.
+**Approved for the PreflightOps v0.5.0 distribution described below.**
+On December 13, 2026 (Montevideo), maintainer `pedroluna-gh` approved the
+inventory for the [reviewed source](https://github.com/pedroluna-gh/preflightops/commit/90a21a4d7ef30742435246b6ea17e42fbc837a3a)
+and the exact lock below. The [record](../security/license-review.json)
+uses UTC and expires on March 14, 2027 at 00:53:29 UTC. This is a
+single-maintainer decision. It makes no claim of independent review or legal
+certification. Reassess the scope before a new release.
 
 The exact LF-normalized uv.lock SHA-256 is recorded in
 `security/license-review.json`. CI verifies this binding and the record shape;
@@ -15,11 +20,11 @@ The LF-normalized `uv.lock` SHA-256 is
 `3d06d3259d2166428f2132713788de0927e4b9ed09ad2bef192ed597396d065a`.
 The [inventory](LICENSE_INVENTORY.md) covers 100 external package/version pairs.
 A fresh Windows CPython 3.12 installation matched all 94 applicable inventory
-rows, including 197 notice files and two zero-file records. The supplemental
-CPython 3.11 NumPy wheel was checked again. The five other supplemental rows
-use the existing inventory. The two source archives and supplemental wheel
-below matched the locked sizes and SHA-256 digests and the internal package
-names and versions. Inspection read archive members without executing them.
+rows, including 197 notice files and two zero-file records. Rechecking the
+six supplemental wheels against the lock reproduced all 100 inventory rows
+and 222 candidate notice files. The two additional source archives below
+matched the locked sizes, SHA-256 digests and internal package names and
+versions. Inspection read archive members without executing them.
 
 ### Findings for the owner
 
@@ -56,7 +61,7 @@ names and versions. Inspection read archive members without executing them.
 
 ### Distribution boundary
 
-The proposed release covers PreflightOps source and the Action, its own MIT
+The approval covers PreflightOps source and the Action, its own MIT
 wheel and source distribution, the two SBOMs, build record and checksums.
 The release builder selects project files. Dependencies install separately.
 Keep the project license, inventory and notice references with the evidence.
@@ -66,8 +71,9 @@ The review excludes redistribution of third-party wheels, bundled runtimes,
 mirrors and offline kits. Review actual artifacts and preserve their notices
 before any such delivery. A source pin alone cannot establish the versions
 chosen by a resolver using dependency ranges. Recheck changed dependencies,
-platforms, archives or distribution scope. The owner records the publication
-decision separately in `security/license-review.json`.
+platforms, archives or distribution scope. The local candidate wheel and
+source archive matched the project inputs. The local wheel contained only
+the PreflightOps package and its own distribution metadata.
 
 ## Candidate inventory, 2026-12-13
 
@@ -146,7 +152,7 @@ Review all changed distributions and notices before approval, including
 transitive additions/removals. See `SECURITY_MAINTENANCE_2026_11.md` for scope
 and verification evidence.
 
-## Before approval
+## Before renewing approval
 
 1. Review exact locked distributions/notices, including missing-platform packages
    and bundled code. Preserve identifiers, hashes and notice references.
@@ -156,6 +162,5 @@ and verification evidence.
    reviewed_at and expires_at explicitly only after completing review.
 4. Run the publication gate against the same lock and retain both SBOMs/notices.
 
-The record is not a signature: reviewed repository history and actual owner
-approval establish authority. Single-maintainer approval is not independent
-review. No approval has been fabricated to make a pipeline green.
+The owner decision and reviewed repository history establish authority.
+The tracking record alone cannot prove identity.
