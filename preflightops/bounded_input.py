@@ -45,11 +45,32 @@ def validate_yaml_structure(text: str) -> None:
         raise ValueError("Input contains invalid YAML syntax.") from None
 
 
+class _InputLoader(yaml.SafeLoader):
+    """Prevent an ambiguous mapping from silently replacing the target or controls."""
+
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict:
+        result: dict = {}
+        for key_node, value_node in node.value:
+            if key_node.tag == "tag:yaml.org,2002:merge":
+                raise ValueError("YAML merge keys are not supported. Use explicit fields.")
+            key = self.construct_object(key_node, deep=deep)
+            if not isinstance(key, str) or key in result:
+                raise ValueError("YAML field names must be unique strings.")
+            result[key] = self.construct_object(value_node, deep=deep)
+        return result
+
+
 def load_yaml(path: str | Path) -> Any:
-    text = read_text(path, max_bytes=MAX_YAML_BYTES)
+    return parse_yaml(read_text(path, max_bytes=MAX_YAML_BYTES))
+
+
+def parse_yaml(text: str) -> Any:
+    """Use the same size, structure and uniqueness checks for the UI and CLI."""
+    if len(text) > MAX_YAML_BYTES or len(text.encode("utf-8")) > MAX_YAML_BYTES:
+        raise ValueError("Input exceeds the configured byte limit.")
     validate_yaml_structure(text)
     try:
-        value = yaml.safe_load(text)
+        value = yaml.load(text, Loader=_InputLoader)
     except (yaml.YAMLError, RecursionError):
         raise ValueError("Input contains invalid YAML syntax.") from None
     # Count expanded references, not just unique nodes; stop alias bombs/cycles.

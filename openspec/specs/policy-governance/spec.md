@@ -59,3 +59,18 @@ incorrectas sin revelar claves o contenido sensible en los errores.
 
 - **WHEN** un documento contiene claves duplicadas con valores distintos
 - **THEN** la carga falla antes de su utilización como política o waiver
+
+### Requirement: Límites del alcance de producción
+
+La evaluación SHALL impedir que la normalización de un destino amplíe el
+alcance de una política firmada o acepte dos valores de un mismo campo.
+
+#### Scenario: Prioridad distinta para un alias
+
+- **WHEN** una regla para prod puede sobrescribir una regla para production
+- **THEN** se exige revisar y firmar un alcance canónico antes de evaluar, aunque las prioridades sean distintas
+
+#### Scenario: Campos contradictorios en una solicitud
+
+- **WHEN** se repite el ambiente, se combina por una clave de mezcla YAML o la criticidad tiene un valor no admitido
+- **THEN** la interfaz y la CLI interrumpen la evaluación sin publicar un puntaje ni el contenido del campo

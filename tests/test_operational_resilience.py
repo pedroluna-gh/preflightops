@@ -274,6 +274,21 @@ def test_yaml_adversarial_inputs_are_rejected_without_content(tmp_path, content)
     assert "synthetic-secret" not in str(error.value)
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        "defaults: &a {environment: production}\nchange: {<<: *a, environment: staging}",
+        "services: [{name: checkout, criticality: high, criticality: low}]",
+        "change: {environment: production, environment: staging}",
+    ],
+)
+def test_implicit_overrides_fail_before_scoring(tmp_path, content):
+    path = tmp_path / "inputs.yaml"
+    path.write_text(content, encoding="utf-8")
+    with pytest.raises(ValueError, match="merge keys|unique strings"):
+        load_yaml(path)
+
+
 def test_valid_alias_compatibility_and_byte_bound(tmp_path):
     path = tmp_path / "input.yaml"
     path.write_text("a: &a [1, 2]\nb: *a\n", encoding="utf-8")

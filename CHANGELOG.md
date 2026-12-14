@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   production service, even when staging appears first. A missing, conflicting
   or ambiguous target exits with code 2. Resolve duplicate catalog rows and
   review environment-specific policies before switching the consumer pin.
+- Expand YAML merges, remove duplicate keys and correct malformed service
+  criticality. Review and re-sign matching production policies scoped only
+  to `prod` before use. Scope changes cannot silently lower production risk.
 - Empty alert entries and null validation steps no longer satisfy the plan
   checks. See the [checkout canary rehearsal](docs/CHECKOUT_REHEARSAL.md).
 - Keep the previous approved workflow and policy for rollback. Restore
