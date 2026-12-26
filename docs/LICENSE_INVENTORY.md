@@ -34,7 +34,7 @@ Notice counts and hashes describe only the artifacts in this sample.
 | cryptography | 50.0.1 | Expression Apache-2.0 OR BSD-3-Clause | 3 | c02052c7036d56cab53834b4161794509bd047b1d865929a4d466c1a2475d015 |
 | cyclonedx-python-lib | 11.12.0 | Legacy Apache Software License, Apache-2.0 | 2 | 9807379c9370ba242930a6c4b987a50313b8e1b3a3db9ecd91a85068643b1a86 |
 | defusedxml | 0.7.1 | Legacy PSFL, Python Software Foundation License | 1 | 8f4b86534cd98568a5b82d2edec99c5425470328f070e65f7199db87c4e5a53e |
-| docutils | 0.23 | Legacy BSD License, GNU General Public License (GPL), Public Domain | 4 | 8692a83244f5cc652c47c46ba5c0851352edaa5b917d0c3fd87dcd1eded87367 |
+| docutils | 0.23.2 | Legacy BSD License, GNU General Public License (GPL), Public Domain | 4 | d66c2ab6db400c8380983c1af11c0a3bd458ce6d0d4e6f1a2dd6106c584ae4f5 |
 | filelock | 4.3.0 | Expression MIT | 1 | 9697fb72be1443ee09802c04a2fab528ac8cba71c658979ff5926501943e1d95 |
 | google-auth | 2.57.1 | Legacy Apache 2.0, Apache Software License | 1 | f4b1ab2bede1433f6a4df8c788eacc483d788bddb084a18d749164e3c7f737c8 |
 | h11 | 0.16.0 | Legacy MIT, MIT License | 1 | 12e52ce7ec8d18d39e9fc298d7df836f465dab72f71f568da83d01c8bee0ceaa |

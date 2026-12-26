@@ -1,9 +1,16 @@
 # License review status
 
+**Pending for the Security Intelligence development lock.** Docutils changed
+from 0.23 to 0.23.2 in the quality toolchain. The updated inventory and exact
+lock digest require maintainer review before publication. The approval below
+is historical and applies only to the original v0.5.0 distribution.
+
+## Previous release
+
 **Approved for the PreflightOps v0.5.0 distribution described below.**
 On December 13, 2026 (Montevideo), maintainer `pedroluna-gh` approved the
 inventory for the [reviewed source](https://github.com/pedroluna-gh/preflightops/commit/90a21a4d7ef30742435246b6ea17e42fbc837a3a)
-and the exact lock below. The [record](../security/license-review.json)
+and the exact lock below. The [historical record](https://github.com/pedroluna-gh/preflightops/blob/v0.5.0/security/license-review.json)
 uses UTC and expires on March 14, 2027 at 00:53:29 UTC. This is a
 single-maintainer decision. It makes no claim of independent review or legal
 certification. Reassess the scope before a new release.
@@ -18,7 +25,7 @@ record is permitted during development, never for publishing a release.
 
 The LF-normalized `uv.lock` SHA-256 is
 `3d06d3259d2166428f2132713788de0927e4b9ed09ad2bef192ed597396d065a`.
-The [inventory](LICENSE_INVENTORY.md) covers 100 external package/version pairs.
+The [v0.5.0 inventory](https://github.com/pedroluna-gh/preflightops/blob/v0.5.0/docs/LICENSE_INVENTORY.md) covers 100 external package/version pairs.
 A fresh Windows CPython 3.12 installation matched all 94 applicable inventory
 rows, including 197 notice files and two zero-file records. Rechecking the
 six supplemental wheels against the lock reproduced all 100 inventory rows
