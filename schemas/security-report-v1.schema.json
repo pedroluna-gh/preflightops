@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pedroluna-gh/preflightops/schemas/security-report-v1.schema.json",
+  "title": "Security evidence report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "security-report-v1"
+    },
+    "sources": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "codeql": {
+          "$ref": "#/$defs/result"
+        },
+        "dependabot": {
+          "$ref": "#/$defs/result"
+        },
+        "trivy": {
+          "$ref": "#/$defs/result"
+        },
+        "gitleaks": {
+          "$ref": "#/$defs/result"
+        },
+        "sarif": {
+          "$ref": "#/$defs/result"
+        }
+      }
+    },
+    "counts": {
+      "$ref": "#/$defs/counts"
+    },
+    "security_risk": {
+      "enum": [
+        "CRITICAL",
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "UNKNOWN",
+        "NONE"
+      ]
+    },
+    "evidence_confidence": {
+      "enum": [
+        "COMPLETE",
+        "PARTIAL",
+        "NONE"
+      ]
+    },
+    "recommendation": {
+      "enum": [
+        "BLOCK",
+        "REVIEW",
+        "NO_FINDINGS"
+      ]
+    },
+    "human_decision": {
+      "const": "NOT_RECORDED"
+    }
+  },
+  "required": [
+    "schema_version",
+    "sources",
+    "counts",
+    "security_risk",
+    "evidence_confidence",
+    "recommendation",
+    "human_decision"
+  ],
+  "$defs": {
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "CRITICAL": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "HIGH": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "MEDIUM": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "LOW": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "UNKNOWN": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "CRITICAL",
+        "HIGH",
+        "MEDIUM",
+        "LOW",
+        "UNKNOWN"
+      ]
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "CLEAR",
+            "FINDINGS",
+            "UNKNOWN"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "OK",
+            "FAILED",
+            "INCOMPLETE",
+            "INVALID",
+            "UNAVAILABLE",
+            "UNRATED"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        }
+      },
+      "required": [
+        "status",
+        "reason",
+        "counts"
+      ]
+    }
+  }
+}

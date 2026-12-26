@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pedroluna-gh/preflightops/schemas/security-input-v1.schema.json",
+  "title": "Security evidence input v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "security-input-v1"
+    },
+    "sources": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "codeql": {
+          "$ref": "#/$defs/sarif"
+        },
+        "dependabot": {
+          "$ref": "#/$defs/native"
+        },
+        "trivy": {
+          "$ref": "#/$defs/either"
+        },
+        "gitleaks": {
+          "$ref": "#/$defs/either"
+        },
+        "sarif": {
+          "$ref": "#/$defs/sarif"
+        }
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "sources"
+  ],
+  "$defs": {
+    "native": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "success",
+            "skipped",
+            "failed"
+          ]
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "format": {
+          "enum": [
+            "json"
+          ]
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,120}\\.(json|sarif)$"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "if": {
+        "properties": {
+          "status": {
+            "const": "success"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "complete",
+          "format",
+          "file"
+        ]
+      }
+    },
+    "sarif": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "success",
+            "skipped",
+            "failed"
+          ]
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "format": {
+          "enum": [
+            "sarif"
+          ]
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,120}\\.(json|sarif)$"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "if": {
+        "properties": {
+          "status": {
+            "const": "success"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "complete",
+          "format",
+          "file"
+        ]
+      }
+    },
+    "either": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "success",
+            "skipped",
+            "failed"
+          ]
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "format": {
+          "enum": [
+            "json",
+            "sarif"
+          ]
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,120}\\.(json|sarif)$"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "if": {
+        "properties": {
+          "status": {
+            "const": "success"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "complete",
+          "format",
+          "file"
+        ]
+      }
+    }
+  }
+}
