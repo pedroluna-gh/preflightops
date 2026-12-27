@@ -1,0 +1,97 @@
+name: Pillow 13.1.0 availability
+
+on:
+  schedule:
+    - cron: "0 9 * * *"
+      timezone: "America/Montevideo"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/pillow-watch.yml"
+      - "tests/test_pillow_watch.py"
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check the exact Pillow release on PyPI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check published files without installing packages
+        id: check
+        shell: python3 -I -S {0}
+        run: |
+          import json
+          import os
+          import re
+          from http.client import HTTPException
+          from urllib.parse import urlsplit
+          from urllib.request import Request, urlopen
+
+          endpoint = "https://pypi.org/pypi/pillow/json"
+          target = "13.1.0"
+          limit = 8 * 1024 * 1024
+
+          def classify(data):
+              if data["info"]["name"].lower() != "pillow":
+                  raise ValueError
+              releases = data["releases"]
+              if not isinstance(releases, dict) or not releases:
+                  raise ValueError
+              if target not in releases or releases[target] == []:
+                  return "WAITING"
+              files = releases[target]
+              if not isinstance(files, list):
+                  raise ValueError
+              available = False
+              for file in files:
+                  if file["yanked"] is True:
+                      continue
+                  if file["yanked"] is not False:
+                      raise ValueError
+                  name = file["filename"]
+                  url = urlsplit(file["url"])
+                  if (
+                      url.scheme != "https" or url.netloc != "files.pythonhosted.org"
+                      or url.path.rsplit("/", 1)[-1] != name
+                      or not re.fullmatch(r"[0-9a-f]{64}", file["digests"]["sha256"])
+                  ):
+                      raise ValueError
+                  if file["packagetype"] == "bdist_wheel":
+                      if not re.fullmatch(r"pillow-13\.1\.0-[A-Za-z0-9_.-]+\.whl", name.lower()):
+                          raise ValueError
+                  elif file["packagetype"] != "sdist" or name.lower() != "pillow-13.1.0.tar.gz":
+                      raise ValueError
+                  available = True
+              return "AVAILABLE" if available else "YANKED"
+
+          def check():
+              request = Request(endpoint, headers={"Accept": "application/json", "Cache-Control": "no-cache"})
+              with urlopen(request, timeout=25) as response:
+                  if response.status != 200 or response.geturl() != endpoint:
+                      raise ValueError
+                  raw = response.read(limit + 1)
+                  if len(raw) > limit:
+                      raise ValueError
+                  return classify(json.loads(raw))
+
+          try:
+              state = check()
+          except (OSError, HTTPException, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+              state = "UNKNOWN"
+
+          print(f"Pillow {target} on PyPI: {state}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"status={state}", file=output)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              print(f"### Pillow {target} · {state}", file=summary)
+              print("[PyPI](https://pypi.org/project/pillow/) · [Advisory](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9)", file=summary)
+              if state == "AVAILABLE":
+                  print("Verify compatibility, update the lock and license inventory, then run the complete PreflightOps CI.", file=summary)
+                  print("::notice::Pillow 13.1.0 is available. Dependency validation is still required.")
+              elif state == "UNKNOWN":
+                  print("Unable to verify release metadata. Retry the check.", file=summary)
+                  raise SystemExit(1)
+              else:
+                  print("No eligible release file yet. The next scheduled run will check again.", file=summary)
