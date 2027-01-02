@@ -110,7 +110,7 @@ def test_report_is_deterministic_strict_and_matches_schema():
     jsonschema.validate(first, schema, format_checker=jsonschema.FormatChecker())
 
 
-@pytest.mark.parametrize("producer", ["0.4.2", "0.5.0rc1", __version__])
+@pytest.mark.parametrize("producer", ["0.4.2", "0.5.0rc1", "0.5.0", __version__])
 def test_golden_report_bytes_are_stable(monkeypatch, producer):
     if producer != __version__:
         monkeypatch.setattr("preflightops.assessment.__version__", producer)

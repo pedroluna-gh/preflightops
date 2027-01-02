@@ -103,25 +103,60 @@ No branch protections were changed during this inspection.
 ## Promotion
 
 1. Merge a compatible, green release PR.
-2. Confirm version, changelog, support matrix and rollback version.
-3. Create the protected tag on the reviewed `main` commit.
-4. Approve the `release` environment.
-5. Verify the published checksum and attestation:
+2. Confirm version, changelog, support matrix and rollback version. Follow
+   the pre-tag steps in the [release approval checklist](#release-approval-checklist),
+   including the license publication check on the exact reviewed lock.
+3. Confirm green CI on the final `main` commit. Create the protected tag on
+   that commit only after checking for an existing tag or release.
+4. Have the authorized reviewer approve the `release` environment.
+5. Set `RELEASE_SHA` to the reviewed 40-character commit SHA. From a directory
+   containing only the six published assets, verify the attestations and
+   checksums against the expected repository, revision and workflow.
 
 ```bash
-gh attestation verify preflightops-<version>-py3-none-any.whl \
-  --repo pedroluna-gh/preflightops
+set -eu
+for asset in ./*; do
+  gh attestation verify "$asset" --repo pedroluna-gh/preflightops \
+    --source-digest "${RELEASE_SHA:?Set the reviewed commit SHA}" \
+    --signer-workflow pedroluna-gh/preflightops/.github/workflows/release.yml
+done
 sha256sum --check SHA256SUMS
 ```
 
 6. Run a clean-install smoke and the LOW/CRITICAL Action contract against the tag.
 
+### Security Intelligence promotion for 0.6.0
+
+- Before tagging, verify version `0.6.0` in the source, wheel and sdist.
+  Record the final commit, LF-normalized lock SHA-256 and distribution
+  scope. Reopen [license review](LICENSE_REVIEW.md) if either the lock or
+  distribution changes. The earlier v0.5.0 decision covers only that release.
+- Repeat the [offline CLI rehearsal](OFFLINE_INSTALL.md#rehearse-the-060-security-import)
+  on a clean installation. Test the Action with the optional input omitted
+  and with each [synthetic manifest](../examples/security-inputs/). Confirm
+  that REVIEW and BLOCK fail even with `fail-on: none` and a clear security
+  import cannot override an operational failure. Repeat against the actual
+  protected tag after publication.
+- Verify the wheel, sdist, reproducibility record, CycloneDX and SPDX
+  inventories and checksum file against the Release workflow attestations.
+  Record the release URL and resolved commit.
+- Publish the Action through the stable release's Marketplace control
+  using the existing [PreflightOps listing](https://github.com/marketplace/actions/preflightops).
+  Check the public description, README, links and **Use latest version**
+  selector. Verify that the selected tag resolves to the reviewed commit.
+  Update consumer examples to that exact SHA through a green documentation
+  PR and verify the public page again.
+- For rollback, retain v0.5.0 at `530bf07ac79730263764986790d891d7992fcc5e`.
+  Remove the optional input and security output references before reverting
+  the consumer pin. Preserve required scanner checks, recheck advisories and
+  restore the previous policy and environment together.
+
 ## Rollback and revocation
 
-Consumers pin immutable release tags. Rollback means restoring the last
-known-good tag in the consuming workflow; never retarget or rewrite a published
-tag. A compromised release is documented, removed from recommended usage and
-replaced by a new patch release. Evidence and advisories identify affected
+Consumers pin the full commit SHA of a verified release. Rollback means
+restoring the last known-good pin in the consuming workflow. Never retarget
+or rewrite a published tag. A compromised release is documented, removed
+from recommended usage and replaced by a new patch release. Evidence and advisories identify affected
 versions, mitigation and verification steps.
 
 ## Release approval checklist

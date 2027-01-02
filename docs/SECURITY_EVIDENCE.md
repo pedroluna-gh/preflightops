@@ -1,10 +1,10 @@
 # Security evidence profiles
 
-The Security Intelligence development branch accepts **local, completed exports**. Collection, tool configuration, permissions, freshness and commit identity belong to the trusted producer pipeline. No scanner runs inside the importer. Keep raw files in a private temporary directory, outside the checkout and separate from published artifacts. Remove them after processing.
+Security Intelligence accepts **local, completed exports**. Collection, tool configuration, permissions, freshness and commit identity belong to the trusted producer pipeline. No scanner runs inside the importer. Keep raw files in a private temporary directory, outside the checkout and separate from published artifacts. Remove them after processing.
 
-## Try the development build
+## Try the command
 
-The command and Action input below require a revision containing the security interfaces. Keep the published v0.5.0 installation unchanged until you adopt a release that includes them.
+Use the security interfaces from a reviewed revision of the v0.6.0 line. The published v0.5.0 Action does not support these inputs.
 
 With this checkout installed, run each command once from the project root. Use a new output name for every retry. These [synthetic reports](../examples/security-inputs/) contain no live alerts.
 

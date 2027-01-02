@@ -1,12 +1,16 @@
 # GitHub Action Usage
 
-For the published **v0.5.0** Action, start with the [Marketplace workflow](../README.md#install-the-marketplace-action) and its [versioned inputs](https://github.com/pedroluna-gh/preflightops/blob/530bf07ac79730263764986790d891d7992fcc5e/action.yml).
+Use this guide to evaluate the **v0.6.0** interfaces. The examples pin the
+[integration commit](https://github.com/pedroluna-gh/preflightops/blob/7189d8564bf44ff3c609d32091fcd353534dc1c7/action.yml),
+which still reports package version `0.5.0`. For production, verify the
+release and its commit against the [Marketplace listing](https://github.com/marketplace/actions/preflightops)
+before updating your approved pin.
 
 ## Example workflow
 
 Save this as `.github/workflows/preflightops.yml` in the consuming repository.
 
-Use the [read-only workflow](https://github.com/pedroluna-gh/preflightops/blob/530bf07ac79730263764986790d891d7992fcc5e/.github/workflows/read-only-review.yml) on GitHub Cloud with synthetic or approved files. It evaluates explicit inputs and writes a short visible job summary. The example pins v0.5.0. Specify the target environment and review [production scope](SCHEMA.md#check-the-deployment-target) before upgrading.
+Use the [read-only workflow](https://github.com/pedroluna-gh/preflightops/blob/7189d8564bf44ff3c609d32091fcd353534dc1c7/.github/workflows/read-only-review.yml) on GitHub Cloud with synthetic or approved files. It evaluates explicit operational inputs and writes a short visible job summary. Specify the target environment and review [production scope](SCHEMA.md#check-the-deployment-target) before upgrading.
 
 ```yaml
 name: Advisory change review
@@ -15,7 +19,7 @@ permissions:
   contents: read
 jobs:
   assess:
-    uses: pedroluna-gh/preflightops/.github/workflows/read-only-review.yml@530bf07ac79730263764986790d891d7992fcc5e
+    uses: pedroluna-gh/preflightops/.github/workflows/read-only-review.yml@7189d8564bf44ff3c609d32091fcd353534dc1c7
     with:
       services: services.yaml
       change: change.yaml
@@ -31,6 +35,71 @@ The [consumer demo](https://github.com/pedroluna-gh/preflightops-demo) includes 
 
 The composite Action sets up Python, installs the package, runs the assessment and applies the selected risk threshold. Use the reusable job above for the locked runtime. The composite installer resolves dependency ranges.
 
+### Optional security evidence
+
+Use the composite Action for security imports. The reusable workflow above
+accepts operational inputs only. After checkout, have a trusted producer
+place a [security-input-v1 manifest](../schemas/security-input-v1.schema.json)
+and its completed exports in a new private directory on the same runner.
+Add this step to a job with read-only repository access.
+
+```yaml
+- name: Review operational and security risk
+  id: review
+  uses: pedroluna-gh/preflightops@7189d8564bf44ff3c609d32091fcd353534dc1c7
+  with:
+    services: services.yaml
+    change: change.yaml
+    auto-detect-changes: "false"
+    security-manifest: ${{ runner.temp }}/inputs/manifest.json
+    fail-on: critical
+```
+
+The importer reads local CodeQL SARIF, Dependabot JSON, Trivy and Gitleaks
+JSON or SARIF, and other supported SARIF 2.1.0 reports. It never runs the
+scanners. The producer must verify provenance, commit identity, freshness and
+completeness. List every required source, including failed or skipped runs.
+Omitted sources are outside the review. See the [export formats and synthetic
+examples](SECURITY_EVIDENCE.md).
+
+Use opaque paths because the runner may log input values. Keep raw exports
+outside the checkout, separate from operational inputs and outputs. Keep the
+directory private and unchanged during import. Never upload it as a job
+artifact. Remove it after use according to your retention policy. Run private
+observation and live Jira or ServiceNow delivery in separate jobs. The Action
+rejects `observe-only: "true"`, `jira` and `servicenow` with a security manifest.
+Setup and installation can require network access even with discovery disabled.
+
+Omit `security-manifest` to retain the operational workflow. The four security
+outputs then have no value. A missing result never counts as a clean import.
+
+| Composite output | Meaning |
+| --- | --- |
+| `security-report-path` | New [security-report-v1 summary](../schemas/security-report-v1.schema.json) in a private subdirectory of `RUNNER_TEMP`. Read it in the same job. |
+| `security-risk` | Highest known severity (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`), `UNKNOWN` for unresolved evidence without a known severity, or `NONE` for a complete, clear import. |
+| `security-confidence` | Completeness of the requested sources only, reported as `COMPLETE`, `PARTIAL` or `NONE`. |
+| `security-recommendation` | `BLOCK` for a critical finding, `REVIEW` for other findings or uncertainty, or `NO_FINDINGS` for a complete import with no findings. |
+
+The operational `risk-level`, `risk-score` and reports keep their existing
+meaning. If CodeQL fails while a Gitleaks export has a critical finding, the
+security result remains `CRITICAL PARTIAL BLOCK`. If the remaining sources
+are clear, the failed scan still requires review. The summary omits raw
+findings and records the human decision as `NOT_RECORDED`.
+
+- **Exit 0** requires both a passing operational gate and, when requested,
+  `NONE COMPLETE NO_FINDINGS`. Deployment approval stays with the reviewer.
+- **Exit 1** includes `REVIEW` or `BLOCK` even with `fail-on: none`. A completed
+  assessment still exposes the separate operational and security outputs.
+- **Exit 2** covers invalid manifests, unsafe paths and inconsistent CLI
+  results. Treat the evaluation as unavailable. A malformed individual source
+  in a valid manifest produces uncertainty and cannot pass the security gate.
+
+To migrate, try the synthetic inputs in a separate job before making the
+security gate required. To roll back, remove the optional input and references
+to its four outputs. If needed, restore your last approved revision and verify
+the operational reports. Keep the existing scanner checks and human review in
+place until the import is restored.
+
 ### Inputs
 
 | Input | Required | Default | Description |
@@ -45,6 +114,7 @@ The composite Action sets up Python, installs the package, runs the assessment a
 | `waiver` | no | `""` | Signed Waiver Contract v1 file; records an exception without lowering risk or approving. |
 | `waiver-public-key` | Waiver only | `""` | Trusted Ed25519 waiver public-key file. |
 | `monitors` | no | `""` | Optional offline monitor inventory YAML path. |
+| `security-manifest` | no | `""` | Private local manifest of completed security exports. Enables a separate gate. |
 | `changed-files` | no | `""` | Optional newline/JSON file manifest; auto-detected in PR runs when blank. |
 | `auto-detect-changes` | no | `true` | Fetch PR filenames and infer scanner scope. |
 | `output` | no | `preflightops-report.md` | Path to write the Markdown report. |
@@ -57,6 +127,12 @@ The composite Action sets up Python, installs the package, runs the assessment a
 | `assessment-output` | no | empty | New private path for the first Assessment Contract v1. |
 | `assessment-change-id` | no | run alias | Opaque, non-sensitive change alias. |
 | `observe-only` | no | `false` | Isolate first observation and suppress risk outputs. |
+| `assessment-contract` | no | `""` | Existing Assessment Contract v1 to render instead of generating a new contract. |
+| `assessment-report-json-output` | no | `""` | Canonical Assessment Report v1 JSON path. |
+| `assessment-report-markdown-output` | no | `""` | Full Assessment Report v1 Markdown path. |
+| `assessment-pr-summary-output` | no | `""` | Bounded pull request summary path. |
+| `assessment-ticket-summary-output` | no | `""` | Bounded ticket summary path. |
+| `assessment-automation-details` | no | `true` | Include bounded automation details in assessment reports. |
 | `full-report-url` | no | current run | Optional HTTP(S) workflow/artifact link. |
 | `ticket-output` | no | `""` | Optional path to write a ServiceNow/Jira-ready change ticket summary. |
 | `ticket-template` | no | `""` | Optional path to a YAML or JSON ticket template. |
@@ -73,10 +149,16 @@ The composite Action sets up Python, installs the package, runs the assessment a
 
 ### Outputs
 
-`risk-level`, `risk-score`, `report-path`, `json-report-path`, `ticket-path`,
-`html-report-path`, `github-comment-path`, `changed-files-path`, and
-`scanner-scope` (a comma-separated list such as `terraform,kubernetes`), and
-`servicenow-preview-path`, `evidence-v2-path`, and `evidence-v1-path`.
+- Operational results include `risk-level`, `risk-score`, `report-path`,
+  `json-report-path`, `ticket-path`, `html-report-path` and `github-comment-path`.
+- Scope includes `changed-files-path`, `scanner-scope` (a comma-separated list
+  such as `terraform,kubernetes`) and the [coverage checks](#coverage-checks).
+- Optional contracts and renderings use `assessment-contract-path`,
+  `assessment-report-json-path`, `assessment-report-markdown-path`,
+  `assessment-pr-summary-path` and `assessment-ticket-summary-path`.
+- Optional preview and evidence outputs are `servicenow-preview-path`,
+  `evidence-v2-path` and `evidence-v1-path`.
+- The [security outputs](#optional-security-evidence) are independent of the operational report.
 
 ### Coverage checks
 
@@ -184,7 +266,7 @@ The setup downloads dependencies. With discovery disabled, the assessment and
 ticket generation run locally without contacting a ticketing system.
 
 ```yaml
-- uses: pedroluna-gh/preflightops@530bf07ac79730263764986790d891d7992fcc5e
+- uses: pedroluna-gh/preflightops@7189d8564bf44ff3c609d32091fcd353534dc1c7
   with:
     services: services.yaml
     change: change.yaml
@@ -232,8 +314,9 @@ The CLI uses these codes for the standard local assessment.
 
 The composite Action applies the configured `fail-on` threshold separately.
 For example, a MEDIUM assessment passes at `critical` and fails at `medium`.
-At `none`, even a CRITICAL assessment can finish successfully. Review the
-score and findings before deploying. Unknown monitor scope fails an enforced
+At `none`, even a CRITICAL operational assessment can finish successfully.
+The [security gate](#optional-security-evidence) still applies when requested.
+Review the score and findings before deploying. Unknown monitor scope fails an enforced
 gate. Missing required files and ambiguous inputs stop the step even in
 advisory mode. See the [checkout canary rehearsal](CHECKOUT_REHEARSAL.md).
 

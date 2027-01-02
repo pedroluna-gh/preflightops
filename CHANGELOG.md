@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security Intelligence for 0.6.0
+
+- Import existing CodeQL, Dependabot, Trivy, Gitleaks and SARIF reports
+  offline with `preflightops security`. A trusted producer supplies a
+  [manifest](docs/SECURITY_EVIDENCE.md) and the reports for the reviewed
+  revision. The importer neither runs scanners nor requests credentials.
+- Add the optional `security-manifest` Action input and four separate outputs
+  for the report path, security risk, confidence and recommendation. Existing
+  operational scores and report contracts keep their meanings.
+- Treat incomplete evidence as requiring review. A known critical finding
+  still recommends BLOCK if another producer fails. Both REVIEW and BLOCK
+  fail the security check even with `fail-on: none`. A clear import covers
+  only the declared sources and never grants deployment approval.
+- Update Docutils to 0.23.2 in the quality tools and Pillow to 13.1.0 in
+  the optional web application dependency tree.
+
+### Upgrade and recovery
+
+Keep the existing workflow unchanged until you have tested the
+[synthetic cases](examples/security-inputs/) with a reviewed build.
+Use a private input directory and a new summary path outside it. To disable
+the import, remove the optional input and references to the security
+outputs. Keep any required scanner checks in place. For a full rollback,
+restore the approved v0.5.0 consumer configuration and review its dependency
+exposure before use.
+
 ## [0.5.0] - 2026-12-13
 
 ### Upgrade notes
