@@ -2,6 +2,47 @@
 
 The Security Intelligence development branch accepts **local, completed exports**. Collection, tool configuration, permissions, freshness and commit identity belong to the trusted producer pipeline. No scanner runs inside the importer. Keep raw files in a private temporary directory, outside the checkout and separate from published artifacts. Remove them after processing.
 
+## Try the development build
+
+The command and Action input below require a revision containing the security interfaces. Keep the published v0.5.0 installation unchanged until you adopt a release that includes them.
+
+With this checkout installed, run each command once from the project root. Use a new output name for every retry. These [synthetic reports](../examples/security-inputs/) contain no live alerts.
+
+```sh
+preflightops security --manifest examples/security-inputs/clear.json --output clear-summary.json
+preflightops security --manifest examples/security-inputs/review.json --output review-summary.json
+preflightops security --manifest examples/security-inputs/block.json --output block-summary.json
+```
+
+| Case | Console summary | Exit | Operator response |
+| --- | --- | ---: | --- |
+| Five completed exports | `NONE COMPLETE NO_FINDINGS` | 0 | Continue the separate operational review. |
+| CodeQL failed | `UNKNOWN PARTIAL REVIEW` | 1 | Resolve the failed analysis and import a fresh set. |
+| Gitleaks finding and CodeQL failure | `CRITICAL PARTIAL BLOCK` | 1 | Inspect the finding in the producer and restore missing coverage. |
+| Bad manifest or unsafe destination | No usable summary | 2 | Fix the input or destination and retry. |
+
+A failed source inside a readable manifest yields uncertainty, even when every other source is clear. The command accepts no telemetry flags. A successful write creates a new file outside the input directory. Use real local directories, keep them private and stable, and restrict access with filesystem ACLs on Windows. Do not use links, network paths or existing output files. Ignore partial files after an I/O failure.
+
+## GitHub Action
+
+To test a trusted checkout of this revision, add this step after your producer jobs have placed a manifest and exports in a private directory on the runner. Never execute a local Action from an untrusted pull request with access to privileged data. Pin a reviewed commit in consumer workflows.
+
+```yaml
+- name: Review change and scanner evidence
+  uses: ./
+  id: review
+  with:
+    services: examples/services-low-risk.yaml
+    change: examples/change-low-risk.yaml
+    auto-detect-changes: "false"
+    security-manifest: ${{ runner.temp }}/inputs/manifest.json
+    fail-on: critical
+```
+
+`security-manifest` is opt-in. When omitted there is no security result. When present, the Action writes a new summary in a separate private subdirectory under `RUNNER_TEMP`. Outputs are `security-report-path`, `security-risk`, `security-confidence` and `security-recommendation`. The summary is local to the job. Keep raw exports private and remove them according to your retention policy. Use opaque path names because the runner may log input values.
+
+The operational report and `risk-level` keep their original meanings. A technical security recommendation of REVIEW or BLOCK fails the step even with `fail-on: none`. Conversely, clean security results cannot override an operational failure. Treat missing outputs and command failures as unavailable evidence. Do not combine security import with private observation or live ticket delivery. Keep operational destinations outside the input directory. Installation and optional change detection can require network access. The importer itself reads only local files.
+
 ## Producer contract
 
 Generate a [security-input-v1 manifest](../schemas/security-input-v1.schema.json) in a trusted job. Use a new directory for every assessment. For each required producer, include exactly one entry, even when it fails. A complete example of the input shape follows.
@@ -44,4 +85,4 @@ The supported subset rejects ambiguous rule references and unsupported formats. 
 
 ## Compatibility and rollback
 
-This import layer adds no dependency and changes no legacy report schema. Reverting its implementation commit removes the importer without undoing the separate toolchain patch. Existing v0.5.0 consumers keep their published pin.
+Start with synthetic evidence. Add one trusted producer at a time and include an explicit failed or skipped entry for any required source you could not collect. Retain the operational gate and human approval. To roll back, remove the optional input and dependent output references or restore the previous reviewed Action pin. Preserve dependency patches in maintained deployments. No evidence migration is required.

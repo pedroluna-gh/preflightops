@@ -1,0 +1,35 @@
+{
+  "schema_version": "security-input-v1",
+  "sources": {
+    "codeql": {
+      "status": "success",
+      "complete": true,
+      "format": "sarif",
+      "file": "codeql.sarif.json"
+    },
+    "dependabot": {
+      "status": "success",
+      "complete": true,
+      "format": "json",
+      "file": "dependabot.json"
+    },
+    "trivy": {
+      "status": "success",
+      "complete": true,
+      "format": "json",
+      "file": "trivy.json"
+    },
+    "gitleaks": {
+      "status": "success",
+      "complete": true,
+      "format": "json",
+      "file": "gitleaks.json"
+    },
+    "sarif": {
+      "status": "success",
+      "complete": true,
+      "format": "sarif",
+      "file": "scanner.sarif.json"
+    }
+  }
+}
