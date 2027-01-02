@@ -1,6 +1,30 @@
 # Consumer installation and recovery
 
-For 0.5.0, [check the target environment](SCHEMA.md#check-the-deployment-target) and confirm the published release before switching. Select a reviewed 40-character source revision. Record its SHA, Python version, lock digest, resolved policy digest, owner, deputy and review expiry in the consumer change register. Recheck private advisories and [license evidence](LICENSE_REVIEW.md) before redistribution.
+[Check the target environment](SCHEMA.md#check-the-deployment-target) and confirm the published release before switching. Select a reviewed 40-character source revision. Record its SHA, Python version, lock digest, resolved policy digest, owner, deputy and review expiry in the consumer change register. Recheck private advisories and [license evidence](LICENSE_REVIEW.md) before redistribution.
+
+## Evaluate Security Intelligence for 0.6.0
+
+Keep the [v0.5.0 release](https://github.com/pedroluna-gh/preflightops/releases/tag/v0.5.0)
+at `530bf07ac79730263764986790d891d7992fcc5e` as the rollback reference.
+Evaluate the candidate separately. Before promoting a new pin, verify the
+published tag, commit, release assets and Marketplace listing.
+
+1. Run the [synthetic imports](SECURITY_EVIDENCE.md) on the candidate CLI.
+   Confirm that a failed producer triggers REVIEW and a known critical
+   finding still triggers BLOCK when another producer fails.
+2. For CI, use the composite Action directly. The reusable advisory workflow
+   does not expose `security-manifest`. Start with a trusted, isolated job
+   and read-only permissions. Keep original reports outside the checkout
+   and out of logs, caches and uploaded artifacts.
+3. Check the producer identity, revision and coverage. Declare every
+   required source, including failed and skipped runs. Missing outputs
+   require investigation. Keep the operational check and human decision
+   separate from the security recommendation.
+
+To return to operational assessment alone, omit `security-manifest` and
+remove consumers of its four outputs. Retain any mandatory scanner gates.
+For a full rollback, restore the approved environment and policy with the
+previous pin after checking current advisories.
 
 ## Choose the data boundary
 

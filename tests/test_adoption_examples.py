@@ -1,4 +1,4 @@
-"""Verify that every installation route points to the same published Action."""
+"""Verify that every installation route points to the same reviewed Action."""
 
 import re
 from pathlib import Path
@@ -10,17 +10,23 @@ from preflightops._version import __version__
 ROOT = Path(__file__).resolve().parents[1]
 
 
-RELEASE = "530bf07ac79730263764986790d891d7992fcc5e"
-TAG = "v0.5.0"
+RELEASE = "7189d8564bf44ff3c609d32091fcd353534dc1c7"
+TAG = "v0.6.0"
+ROLLBACK_TAG = "v0.5.0"
 GUIDE = (ROOT / "docs/GITHUB_ACTION.md").read_text(encoding="utf8")
 README = (ROOT / "README.md").read_text(encoding="utf8")
 PUBLISHED, _, ADVISORY = README.partition("## Try it in a pull request")
 
 
-def test_marketplace_example_uses_the_published_action():
+def test_marketplace_example_uses_the_reviewed_action():
     if re.fullmatch(r"\d+\.\d+\.\d+", __version__):
         assert TAG == f"v{__version__}"
-    assert f"/releases/tag/{TAG})" in PUBLISHED
+    assert f"**{TAG} Security Intelligence**" in PUBLISHED
+    assert f"/releases/tag/{ROLLBACK_TAG})" in PUBLISHED
+    assert "/preflightops/releases)" in PUBLISHED
+    assert "https://github.com/marketplace/actions/preflightops" in PUBLISHED
+    assert "interface evaluation" in PUBLISHED
+    assert "still reports package version 0.5.0" in PUBLISHED
     assert f"/blob/{RELEASE}/action.yml" in PUBLISHED
     assert f"@{RELEASE} # {TAG}" in PUBLISHED
     assert f"**{TAG}**" in GUIDE
@@ -66,6 +72,31 @@ def test_consumer_examples_share_a_single_immutable_revision():
     assert refs == {RELEASE}
     archives = re.findall(r"pedroluna-gh/preflightops/archive/([^/\s)]+)\.zip", README)
     assert archives == [RELEASE, RELEASE]
+
+
+def test_security_examples_and_action_share_one_opt_in_contract():
+    action = yaml.safe_load((ROOT / "action.yml").read_text(encoding="utf8"))
+    assert action["name"] == "PreflightOps"
+    assert action["inputs"]["security-manifest"]["default"] == ""
+    assert "security-manifest" in README and "security-manifest" in GUIDE
+    for key in (
+        "security-risk",
+        "security-confidence",
+        "security-recommendation",
+        "security-report-path",
+    ):
+        assert key in action["outputs"] and f"`{key}`" in GUIDE
+    for source in (README, (ROOT / "docs/SECURITY_EVIDENCE.md").read_text(encoding="utf8")):
+        cases = re.findall(
+            r"^preflightops security --manifest (examples/security-inputs/\S+) --output (\S+)$",
+            source,
+            re.MULTILINE,
+        )
+        assert cases == [
+            (f"examples/security-inputs/{name}.json", f"{name}-summary.json")
+            for name in ("clear", "review", "block")
+        ]
+        assert all((ROOT / path).is_file() for path, _ in cases)
 
 
 def test_adoption_guides_are_in_the_repository():

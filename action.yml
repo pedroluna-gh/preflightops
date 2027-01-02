@@ -1,5 +1,5 @@
 name: "PreflightOps"
-description: "SRE pre-change risk gate with auditable pre-CAB evidence for ServiceNow, Jira, Terraform, Kubernetes, and observability."
+description: "Assess change risk and gate on optional security reports from CodeQL, Dependabot, Trivy, Gitleaks and SARIF tools."
 author: "Pedro Jose Luna Salmon"
 branding:
   icon: "shield"

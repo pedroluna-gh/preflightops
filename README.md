@@ -4,15 +4,17 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](#requirements)
 
-**Review deployment risk in a pull request.** PreflightOps is a GitHub Action that checks service ownership, rollback plans, monitoring and validation. Add a Terraform plan or Kubernetes manifest to include infrastructure findings. Reviewers get a score from 0 to 100, the reasons behind it and the gaps to resolve before deployment.
+**Review deployment risk before you ship.** PreflightOps is a GitHub Action and Python CLI for SRE, platform and DevOps teams. Check ownership, rollback, monitoring, Terraform plans and Kubernetes manifests. Get an operational risk score from 0 to 100 and the reasons behind it.
+
+**What if the deployment looks safe but a scanner found a secret?** Import local CodeQL, Dependabot, Trivy, Gitleaks or SARIF reports to see a separate security recommendation. A critical finding stays visible when another scan fails. Your team decides whether to deploy.
 
 [Watch the 54-second demo](https://www.linkedin.com/pulse/who-gets-paged-checkout-breaks-six-months-building-luna-salmon-p1iff/) · [GitHub Marketplace](https://github.com/marketplace/actions/preflightops) · [Quick demo](#quick-demo) · [Project website](https://pedroluna-gh.github.io/preflightops/)
 
 ## Install the Marketplace Action
 
-**[v0.5.0](https://github.com/pedroluna-gh/preflightops/releases/tag/v0.5.0)** is the published GitHub Action. **Use latest version** selects this release. The example pins its exact commit and uses only [inputs supported by v0.5.0](https://github.com/pedroluna-gh/preflightops/blob/530bf07ac79730263764986790d891d7992fcc5e/action.yml).
+**v0.6.0 Security Intelligence** adds optional security evidence. Check [GitHub Releases](https://github.com/pedroluna-gh/preflightops/releases) and the [Marketplace version selector](https://github.com/marketplace/actions/preflightops) before adopting a release. The example pins the [tested integration commit](https://github.com/pedroluna-gh/preflightops/blob/7189d8564bf44ff3c609d32091fcd353534dc1c7/action.yml) for evaluation. It includes the new interfaces and still reports package version 0.5.0. For rollback, see the [v0.5.0 release](https://github.com/pedroluna-gh/preflightops/releases/tag/v0.5.0).
 
-Copy the [service catalog](https://github.com/pedroluna-gh/preflightops/blob/530bf07ac79730263764986790d891d7992fcc5e/examples/services-high-risk.yaml) and [change request](https://github.com/pedroluna-gh/preflightops/blob/530bf07ac79730263764986790d891d7992fcc5e/examples/change-high-risk.yaml) into a test repository as `services.yaml` and `change.yaml`. Save this workflow as `.github/workflows/preflightops.yml` and open a pull request.
+Copy the [service catalog](https://github.com/pedroluna-gh/preflightops/blob/7189d8564bf44ff3c609d32091fcd353534dc1c7/examples/services-high-risk.yaml) and [change request](https://github.com/pedroluna-gh/preflightops/blob/7189d8564bf44ff3c609d32091fcd353534dc1c7/examples/change-high-risk.yaml) into a test repository as `services.yaml` and `change.yaml`. Save this workflow as `.github/workflows/preflightops.yml` and open a pull request.
 
 ```yaml
 name: PreflightOps risk check
@@ -26,7 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: pedroluna-gh/preflightops@530bf07ac79730263764986790d891d7992fcc5e # v0.5.0
+      - uses: pedroluna-gh/preflightops@7189d8564bf44ff3c609d32091fcd353534dc1c7 # v0.6.0 interface evaluation
         with:
           services: services.yaml
           change: change.yaml
@@ -35,6 +37,26 @@ jobs:
 ```
 
 Look for `PreflightOps risk: HIGH (80/100)` in the job log. The sample has a dashboard but lacks an alert and post-deployment checks. The job passes because its threshold is `critical`. Your team decides whether to deploy.
+
+## Try Security Intelligence
+
+The [sample reports](examples/security-inputs/) show how incomplete evidence changes a review. Run these commands from a checkout with the CLI installed. Each command needs a new output path. The last two intentionally return exit code 1.
+
+```sh
+preflightops security --manifest examples/security-inputs/clear.json --output clear-summary.json
+preflightops security --manifest examples/security-inputs/review.json --output review-summary.json
+preflightops security --manifest examples/security-inputs/block.json --output block-summary.json
+```
+
+| Evidence | Security risk | Confidence | Recommendation |
+| --- | --- | --- | --- |
+| Five complete reports, no findings | NONE | COMPLETE | NO_FINDINGS |
+| CodeQL failed, other reports clear | UNKNOWN | PARTIAL | REVIEW |
+| Gitleaks flagged a secret and CodeQL failed | CRITICAL | PARTIAL | BLOCK |
+
+To use the composite Action, supply `security-manifest` from a trusted producer job. The importer reads local files without running scanners or sending data. Keep raw reports private. The summary contains counts and classifications. Coverage reflects only requested sources. REVIEW and BLOCK fail the security check even if the operational threshold is disabled. Invalid manifests stop the command with exit code 2.
+
+Omit the input to keep existing behavior. [Set up producers and review outputs](docs/SECURITY_EVIDENCE.md) · [Action guide](docs/GITHUB_ACTION.md).
 
 ## What changed in v0.5.0
 
@@ -50,7 +72,7 @@ The release includes a read-only pull request summary, per-container Kubernetes 
 
 ## Try it in a pull request
 
-For an advisory review, use this workflow in place of the Marketplace example above. The [read-only workflow](https://github.com/pedroluna-gh/preflightops/blob/530bf07ac79730263764986790d891d7992fcc5e/.github/workflows/read-only-review.yml) runs on GitHub Cloud. Copy the [sample catalog](https://github.com/pedroluna-gh/preflightops-demo/blob/1cf3b5d8f728ea993cc71e6e0b898c944d4a8770/services.yaml) and [sample change](https://github.com/pedroluna-gh/preflightops-demo/blob/1cf3b5d8f728ea993cc71e6e0b898c944d4a8770/change.yaml) to the root of a test repository. Save the following as `.github/workflows/preflightops.yml` and open a pull request.
+For an advisory review, use this workflow in place of the Marketplace example above. The [read-only workflow](https://github.com/pedroluna-gh/preflightops/blob/7189d8564bf44ff3c609d32091fcd353534dc1c7/.github/workflows/read-only-review.yml) runs on GitHub Cloud. Copy the [sample catalog](https://github.com/pedroluna-gh/preflightops-demo/blob/1cf3b5d8f728ea993cc71e6e0b898c944d4a8770/services.yaml) and [sample change](https://github.com/pedroluna-gh/preflightops-demo/blob/1cf3b5d8f728ea993cc71e6e0b898c944d4a8770/change.yaml) to the root of a test repository. Save the following as `.github/workflows/preflightops.yml` and open a pull request.
 
 ```yaml
 name: Advisory change review
@@ -59,7 +81,7 @@ permissions:
   contents: read
 jobs:
   assess:
-    uses: pedroluna-gh/preflightops/.github/workflows/read-only-review.yml@530bf07ac79730263764986790d891d7992fcc5e
+    uses: pedroluna-gh/preflightops/.github/workflows/read-only-review.yml@7189d8564bf44ff3c609d32091fcd353534dc1c7
     with:
       services: services.yaml
       change: change.yaml
@@ -70,7 +92,7 @@ Open the job summary to see the risk level, failed controls and recommendation. 
 | What you want to do | Where to start |
 | --- | --- |
 | Prepare a review from an existing service catalog | [Create a change draft](docs/CHANGE_DRAFT.md) |
-| Evaluate a fictional booking change | [Run the travel exercise](docs/TRAVEL_DEMO.md) with `python -m scripts.travel_demo` from the [v0.5.0 source](#quick-demo) |
+| Evaluate a fictional booking change | [Run the travel exercise](docs/TRAVEL_DEMO.md) with `python -m scripts.travel_demo` from the [integration source](#quick-demo) |
 | Install in a restricted network | [Verify the offline package kit](docs/OFFLINE_INSTALL.md) |
 | Record a first assessment without revealing the recommendation | [Prepare a private observation](docs/OBSERVATION_READINESS.md) |
 
@@ -98,7 +120,7 @@ The [pilot runbook](docs/PILOT_RUNBOOK.md#registro-privado-por-cambio) covers co
 
 ## Quick demo
 
-For the local app and examples, download and extract the [v0.5.0 source](https://github.com/pedroluna-gh/preflightops/archive/530bf07ac79730263764986790d891d7992fcc5e.zip). In a fresh Python environment, run these commands from the directory containing `app.py`.
+For the local app and examples, download and extract the [integration source](https://github.com/pedroluna-gh/preflightops/archive/7189d8564bf44ff3c609d32091fcd353534dc1c7.zip). In a fresh Python environment, run these commands from the directory containing `app.py`.
 
 ```bash
 python -m pip install -e ".[app]"
@@ -149,10 +171,10 @@ redaction, Automation Details, Action inputs, migration and rollback.
 
 ## Installation
 
-For the CLI alone, install the pinned v0.5.0 source in an isolated Python environment.
+For the CLI alone, install the pinned integration source in an isolated Python environment.
 
 ```bash
-python -m pip install "https://github.com/pedroluna-gh/preflightops/archive/530bf07ac79730263764986790d891d7992fcc5e.zip"
+python -m pip install "https://github.com/pedroluna-gh/preflightops/archive/7189d8564bf44ff3c609d32091fcd353534dc1c7.zip"
 ```
 
 The CLI package installs the engine and command. The [web app](#quick-demo), example inputs and pilot scripts require their source files. See [consumer installation and recovery](docs/CONSUMER_INSTALL.md) for pinned dependencies, independent verification and rollback.
@@ -266,7 +288,7 @@ self-contained CAB artifact or `ticket-output` for a copy/paste-ready change
 summary:
 
 ```yaml
-- uses: pedroluna-gh/preflightops@530bf07ac79730263764986790d891d7992fcc5e
+- uses: pedroluna-gh/preflightops@7189d8564bf44ff3c609d32091fcd353534dc1c7
   with:
     services: services.yaml
     change: change.yaml
@@ -600,7 +622,8 @@ network calls. An opted-in local pilot stores authorized records. The connected 
 
 | Milestone | Where it stands |
 | --- | --- |
-| Assess and recover | Versioned evidence, bounded Terraform JSON and Kubernetes checks, policy packs, auditable reports, optional local telemetry and a tested offline recovery procedure are available in v0.5.0. [Operations runbook](docs/OPERATIONS_RUNBOOK.md) |
+| Review scanner reports | The [security evidence guide](docs/SECURITY_EVIDENCE.md) covers five formats and the limits of a clean result. |
+| Assess and recover | Versioned evidence, bounded Terraform JSON and Kubernetes checks, policy packs, auditable reports, optional local telemetry and a tested offline recovery procedure remain available. [Operations runbook](docs/OPERATIONS_RUNBOOK.md) |
 | Observe recommendations | The pilot has a private per-change recorder, a versioned anonymized export and criteria for measuring false alarms and missed risks. [Pilot runbook](docs/PILOT_RUNBOOK.md) |
 | Reevaluate | Compare the frozen recommendations with blind human judgments and observed outcomes. The next review also needs field reliability data, integration checks and independent review. [Final review](docs/FINAL_MATURITY_REVIEW.md) · [Roadmap](docs/ROADMAP.md) |
 

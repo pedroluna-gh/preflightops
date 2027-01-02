@@ -9,6 +9,22 @@ keep running locally in a transparent and explainable way.
 Priorities and timing may change based on community feedback — open an issue to
 suggest or upvote an item.
 
+## Version 0.6.0 — Security Intelligence
+
+The [integration revision](https://github.com/pedroluna-gh/preflightops/commit/7189d8564bf44ff3c609d32091fcd353534dc1c7)
+contains the importer and consumer interfaces. Release preparation and
+publication have separate [checks](RELEASE_MANAGEMENT.md#promotion).
+
+| Stage | Scope | Verification |
+| --- | --- | --- |
+| 23 | Import CodeQL, Dependabot, Trivy, Gitleaks and SARIF exports locally | [Producer profiles](SECURITY_EVIDENCE.md#producer-contract), deterministic summaries and explicit incomplete evidence |
+| 24 | Expose the optional CLI and composite Action interfaces | [Synthetic cases](SECURITY_EVIDENCE.md), including a known critical finding alongside a failed producer |
+| 25 | Prepare the version, adoption guides and distribution | [Offline installation](OFFLINE_INSTALL.md), final lock review, protected release and separate Marketplace verification |
+
+Consumers choose the required producers and verify provenance. A clean
+import applies only to those declared sources. Operational risk, security
+risk, evidence confidence and the human decision remain separate.
+
 ## Version 0.5.0
 
 The numbered feature milestones below describe planning history. The

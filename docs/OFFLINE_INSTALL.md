@@ -1,7 +1,7 @@
 # Offline CLI installation
 
 Use this procedure to evaluate the PreflightOps CLI on a restricted network.
-The example uses `0.5.0`. A successful installation demonstrates
+The example uses a locally built `0.6.0` candidate. A successful installation demonstrates
 that the local kit works on the tested host. Publication, license clearance
 and production adoption require their own decisions.
 
@@ -38,7 +38,7 @@ uv export --locked --no-dev --no-emit-project --format requirements-txt \
   --output-file .runtime-requirements.txt
 python -m pip download --only-binary=:all: --no-deps --require-hashes \
   --requirement .runtime-requirements.txt --dest "$kit"
-cp dist/preflightops-0.5.0-py3-none-any.whl "$kit/"
+cp dist/preflightops-0.6.0-py3-none-any.whl "$kit/"
 ```
 
 Only PreflightOps, cryptography, cffi, pycparser and PyYAML belong in the
@@ -92,6 +92,33 @@ wheel. Run `prepare` once, pass its stdout as the temporary test pin to
 mechanics only. Exercise a synthetic assessment outside the checkout before
 switching a consumer. Record the platform, pin, version, exit status and
 test result. Keep reports and any real change inputs outside the kit.
+
+## Rehearse the 0.6.0 security import
+
+Use the [synthetic examples](../examples/security-inputs/) from the reviewed
+source. Set `SOURCE` to its absolute path and run this Bash example outside
+the checkout. Use an absolute `VENV` path. No scanner or additional wheel is
+required. The installed CLI creates each summary once.
+
+```bash
+set -eu
+samples="$SOURCE/examples/security-inputs"
+summaries="$(mktemp -d)"
+"$VENV/bin/preflightops" security --manifest "$samples/clear.json" \
+  --output "$summaries/clear.json"
+for case_name in review block; do
+  status=0
+  "$VENV/bin/preflightops" security --manifest "$samples/$case_name.json" \
+    --output "$summaries/$case_name.json" || status=$?
+  test "$status" -eq 1
+done
+```
+
+Expect `NONE COMPLETE NO_FINDINGS`, `UNKNOWN PARTIAL REVIEW` and
+`CRITICAL PARTIAL BLOCK` in order. Exit 2 indicates an input, command
+or output error. Stop the rehearsal if any label or exit code differs.
+For real imports, use a fresh private input directory outside the checkout
+and follow the [producer contract](SECURITY_EVIDENCE.md#producer-contract).
 
 ## Failure and rollback
 

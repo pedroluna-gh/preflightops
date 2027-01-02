@@ -7,4 +7,4 @@
 ## 2. Verificación
 
 - [x] 2.1 Validar OpenSpec, pruebas adversariales y de compatibilidad, calidad, auditorías e instalación limpia.
-- [ ] 2.2 Comprobar CI del PR y de main antes de preparar la versión.
+- [x] 2.2 Comprobar CI del PR y de main antes de preparar la versión.
