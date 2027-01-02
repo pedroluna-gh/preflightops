@@ -6,4 +6,4 @@
 ## 2. Verificación
 
 - [x] 2.1 Validar OpenSpec, Ruff, mypy, suite con cobertura y distribuciones.
-- [ ] 2.2 Verificar CI del PR antes de habilitar la interfaz pública.
+- [x] 2.2 Verificar CI del PR antes de habilitar la interfaz pública.

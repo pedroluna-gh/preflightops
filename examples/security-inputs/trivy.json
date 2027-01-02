@@ -1,0 +1,9 @@
+{
+  "SchemaVersion": 2,
+  "Results": [
+    {
+      "Target": "demo-image",
+      "Vulnerabilities": []
+    }
+  ]
+}

@@ -44,6 +44,10 @@ inputs:
     description: "Optional offline observability monitor inventory YAML file."
     required: false
     default: ""
+  security-manifest:
+    description: "Optional local security-input-v1 manifest in a dedicated private directory. REVIEW and BLOCK fail independently of fail-on."
+    required: false
+    default: ""
   changed-files:
     description: "Optional newline/JSON changed-file manifest. In pull requests this is detected automatically when blank."
     required: false
@@ -176,6 +180,18 @@ outputs:
   risk-score:
     description: "Assessed risk score (0-100)."
     value: ${{ steps.assess.outputs.risk-score }}
+  security-report-path:
+    description: "Path to the separate security-report-v1 summary in runner temporary storage."
+    value: ${{ steps.assess.outputs.security-report-path }}
+  security-risk:
+    description: "Highest imported security risk (CRITICAL, HIGH, MEDIUM, LOW, UNKNOWN or NONE)."
+    value: ${{ steps.assess.outputs.security-risk }}
+  security-confidence:
+    description: "Coverage of the requested security sources (COMPLETE, PARTIAL or NONE)."
+    value: ${{ steps.assess.outputs.security-confidence }}
+  security-recommendation:
+    description: "Technical security recommendation (BLOCK, REVIEW or NO_FINDINGS)."
+    value: ${{ steps.assess.outputs.security-recommendation }}
   report-path:
     description: "Path to the generated Markdown report."
     value: ${{ steps.assess.outputs.report-path }}
@@ -296,6 +312,7 @@ runs:
         PFO_WAIVER: ${{ inputs.waiver }}
         PFO_WAIVER_PUBLIC_KEY: ${{ inputs.waiver-public-key }}
         PFO_MONITORS: ${{ inputs.monitors }}
+        PFO_SECURITY_MANIFEST: ${{ inputs.security-manifest }}
         PFO_CHANGED_FILES: ${{ steps.changes.outputs.path }}
         PFO_OUTPUT: ${{ inputs.output }}
         PFO_JSON: ${{ inputs.json-output }}
@@ -356,8 +373,9 @@ runs:
         require_input_file ticket-template "$PFO_TICKET_TEMPLATE"
         require_input_file servicenow-mapping "$PFO_SERVICENOW_MAPPING"
         require_input_file assessment-contract "$PFO_ASSESSMENT_CONTRACT"
-        if [ -n "$PFO_ASSESSMENT_OUTPUT$PFO_ASSESSMENT_CONTRACT$PFO_EVIDENCE_V2" ]; then
-          if ! python -I - <<'PY'
+        PFO_SECURITY_MANIFEST="${PFO_SECURITY_MANIFEST:-}"
+        if [ -n "$PFO_ASSESSMENT_OUTPUT$PFO_ASSESSMENT_CONTRACT$PFO_EVIDENCE_V2$PFO_SECURITY_MANIFEST" ]; then
+          if ! python -I - 2>/dev/null <<'PY'
         import os
         from pathlib import Path
 
@@ -372,10 +390,26 @@ runs:
         inputs = list(paths("SERVICES CHANGE TERRAFORM TERRAFORM_JSON K8S POLICY POLICY_PUBLIC_KEY "
                             "WAIVER WAIVER_PUBLIC_KEY MONITORS CHANGED_FILES TICKET_TEMPLATE "
                             "SERVICENOW_MAPPING ASSESSMENT_CONTRACT"))
-        inputs.append(Path(os.environ["GITHUB_OUTPUT"]))
-        for path in paths("ASSESSMENT_OUTPUT OUTPUT JSON HTML GITHUB_COMMENT TICKET EVIDENCE_V1 "
-                          "EVIDENCE_V2 ASSESSMENT_REPORT_JSON ASSESSMENT_REPORT_MARKDOWN "
-                          "ASSESSMENT_PR_SUMMARY ASSESSMENT_TICKET_SUMMARY"):
+        github_output = Path(os.environ["GITHUB_OUTPUT"])
+        inputs.append(github_output)
+        outputs = ("ASSESSMENT_OUTPUT OUTPUT JSON HTML GITHUB_COMMENT TICKET EVIDENCE_V1 "
+                   "EVIDENCE_V2 ASSESSMENT_REPORT_JSON ASSESSMENT_REPORT_MARKDOWN "
+                   "ASSESSMENT_PR_SUMMARY ASSESSMENT_TICKET_SUMMARY")
+        manifest = next(paths("SECURITY_MANIFEST"), None)
+        if manifest:
+            temp = Path(os.environ["RUNNER_TEMP"])
+            if (str(manifest).replace("\\", "/").startswith("//") or not temp.is_absolute()
+                    or not str(temp).isprintable() or not temp.is_dir()):
+                raise SystemExit(2)
+            private = manifest.parent.resolve(strict=True)
+            if temp.resolve().is_relative_to(private) or github_output.resolve().is_relative_to(private):
+                raise SystemExit(2)
+            if os.environ.get("PFO_SERVICENOW_DRY_RUN", "").lower() == "true":
+                outputs += " SERVICENOW_PREVIEW"
+        for path in paths(outputs):
+            if manifest and (path.resolve().is_relative_to(private)
+                             or (path.exists() and path.stat().st_nlink != 1)):
+                raise SystemExit(2)
             if path.is_symlink() or any(
                 path.resolve() == p.resolve() or (path.exists() and p.exists() and path.samefile(p))
                 for p in inputs
@@ -393,6 +427,10 @@ runs:
           true|false) ;;
           *) echo "::error::observe-only must be true or false."; exit 2 ;;
         esac
+        if [ -n "$PFO_SECURITY_MANIFEST" ] && { [ "$observe" = true ] || [ -n "$PFO_JIRA$PFO_SERVICENOW" ]; }; then
+          echo "::error::Separate security import from private observation and external delivery."
+          exit 2
+        fi
         if [ -n "$PFO_ASSESSMENT_OUTPUT" ] && [ -n "$PFO_ASSESSMENT_CONTRACT" ]; then
           echo "::error::Generate or import a contract in separate steps."
           exit 2
@@ -520,6 +558,41 @@ runs:
         assume_yes=$(echo "$PFO_ASSUME_YES" | tr '[:upper:]' '[:lower:]')
         if [ "$assume_yes" = "true" ]; then
           args+=(--yes)
+        fi
+
+        # Only a complete, clear security import can pass the independent gate.
+        security_exit=0
+        if [ -n "$PFO_SECURITY_MANIFEST" ]; then
+          security_dir=$(mktemp -d "$RUNNER_TEMP/preflightops-security.XXXXXXXX" 2>/dev/null) || exit 2
+          security_report="$security_dir/security-report.json"
+          security_result=$(preflightops security --manifest "$PFO_SECURITY_MANIFEST" --output "$security_report" 2>/dev/null) || security_exit=$?
+          security_result=${security_result%$'\r'}
+          if ! python -I -S - "$security_report" "$security_exit" "$security_result" 2>/dev/null <<'PY'
+        import json
+        import sys
+        from pathlib import Path
+
+        path, status, result = sys.argv[1:]
+        report = json.loads(Path(path).read_bytes())
+        risk, confidence, recommendation = (report[k] for k in ("security_risk", "evidence_confidence", "recommendation"))
+        if (report["schema_version"] != "security-report-v1" or report["human_decision"] != "NOT_RECORDED"
+                or result != f"{risk} {confidence} {recommendation}"
+                or confidence not in ("COMPLETE", "PARTIAL", "NONE")):
+            raise SystemExit(2)
+        if status == "0" and result == "NONE COMPLETE NO_FINDINGS":
+            raise SystemExit(0)
+        if status == "1" and (
+            (risk == "CRITICAL" and recommendation == "BLOCK")
+            or (risk in ("HIGH", "MEDIUM", "LOW", "UNKNOWN") and recommendation == "REVIEW")
+        ):
+            raise SystemExit(0)
+        raise SystemExit(2)
+        PY
+          then
+            echo "::error::Security import failed or produced an inconsistent result."
+            exit 2
+          fi
+          read -r security_risk security_confidence security_recommendation <<< "$security_result"
         fi
 
         cli_exit=0
@@ -674,6 +747,12 @@ runs:
         {
           echo "risk-level=$level"
           echo "risk-score=$score"
+          if [ -n "$PFO_SECURITY_MANIFEST" ]; then
+            echo "security-report-path=$security_report"
+            echo "security-risk=$security_risk"
+            echo "security-confidence=$security_confidence"
+            echo "security-recommendation=$security_recommendation"
+          fi
           echo "report-path=$PFO_OUTPUT"
           echo "json-report-path=$PFO_JSON"
           echo "evidence-v2-path=$PFO_EVIDENCE_V2"
@@ -698,6 +777,11 @@ runs:
 
         echo "PreflightOps risk: $level ($score/100)"
         echo "PreflightOps scanner coverage: $coverage"
+
+        if [ "$security_exit" -ne 0 ]; then
+          echo "::error::PreflightOps security recommendation is $security_recommendation."
+          exit 1
+        fi
 
         if [ "$unknown" = true ]; then
           echo "::warning::Monitoring scope is unknown. Do not proceed without resolving the evidence."

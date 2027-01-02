@@ -71,6 +71,7 @@ from .report import (
     generate_markdown_report,
 )
 from .risk_engine import assess_risk
+from .security_cli import security_cli
 from .ticket import generate_ticket_markdown, load_template_file
 
 
@@ -246,6 +247,7 @@ def _main(
     parser = argparse.ArgumentParser(
         prog="preflightops",
         description="Pre-deployment risk assessment for SRE and Platform teams.",
+        epilog="For offline security evidence, run preflightops security --help.",
     )
     parser.add_argument("--telemetry-output", help="Opt-in new local operations-v1 JSON file.")
     parser.add_argument("--correlation-id", help="Approved non-sensitive 32-character hex ID.")
@@ -737,6 +739,8 @@ def _main(
 def main(argv=None) -> int:
     """Keep default CLI behavior; opt-in telemetry never becomes assessment evidence."""
     effective = list(sys.argv[1:] if argv is None else argv)
+    if effective[:1] == ["security"]:
+        return security_cli(effective[1:])
     if not any(
         arg.split("=", 1)[0] in {"--telemetry-output", "--correlation-id"} for arg in effective
     ):
@@ -745,6 +749,9 @@ def main(argv=None) -> int:
     parser.add_argument("--telemetry-output")
     parser.add_argument("--correlation-id")
     options, remaining = parser.parse_known_args(effective)
+    if remaining[:1] == ["security"]:
+        print("Security evidence does not support telemetry.", file=sys.stderr)
+        return 2
     try:
         if not options.telemetry_output:
             raise OperationsError("Correlation requires an explicit telemetry destination.")
