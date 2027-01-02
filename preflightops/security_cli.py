@@ -71,6 +71,14 @@ def security_cli(argv: list[str]) -> int:
             parent.samefile(manifest.parent) for parent in output.parents
         ):
             raise ValueError
+        # Windows can follow a dangling file symlink even with O_EXCL.
+        # Inspect the directory entry itself and keep exclusive creation below.
+        try:
+            output.lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            raise ValueError
     except (OSError, RuntimeError, ValueError):
         print("Invalid input. See preflightops security --help.", file=sys.stderr)
         return 2

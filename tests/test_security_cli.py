@@ -153,6 +153,21 @@ def test_private_tree_is_never_an_output_destination(inputs):
         assert not (parent / output.name).exists()
 
 
+def test_reject_existing_entry_even_when_target_is_missing(inputs, monkeypatch, capsys):
+    manifest, output = inputs
+    original = type(output).lstat
+
+    def simulate_entry(path):
+        if path == output:
+            return original(manifest)
+        return original(path)
+
+    monkeypatch.setattr(type(output), "lstat", simulate_entry)
+    assert main(command(manifest, output)) == 2
+    assert not output.exists()
+    assert not capsys.readouterr().out
+
+
 def test_reject_links_including_directory_aliases(inputs):
     manifest, output = inputs
     alias = output.parent / "alias"
