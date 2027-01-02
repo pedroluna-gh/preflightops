@@ -26,6 +26,28 @@ def manifest(tmp_path, **sources):
     return path
 
 
+@pytest.mark.parametrize("location", ["report", "run", "invocation"])
+def test_sarif_explicit_errors_override_success(tmp_path, location):
+    invocation = {"executionSuccessful": True}
+    run = {"tool": {"driver": {"name": "CodeQL"}}, "results": [], "invocations": [invocation]}
+    report = {"version": "2.1.0", "runs": [run]}
+    {"report": report, "run": run, "invocation": invocation}[location]["errors"] = ["private"]
+    (tmp_path / "scan.sarif").write_text(json.dumps(report))
+    data = security.evaluate_security(manifest(tmp_path, codeql=source("scan.sarif", "sarif")))
+    assert data["sources"]["codeql"]["status"] == data["security_risk"] == "UNKNOWN"
+    assert data["recommendation"] == "REVIEW"
+    assert "private" not in security.serialize_security(data)
+
+
+@pytest.mark.parametrize("count", ["ERROR", None, False, -1, 0.5])
+def test_trivy_invalid_success_count_is_unknown(tmp_path, count):
+    result = {"Target": "config", "MisconfSummary": {"Failures": 0, "Successes": count}}
+    (tmp_path / "alerts.json").write_text(json.dumps({"SchemaVersion": 2, "Results": [result]}))
+    data = security.evaluate_security(manifest(tmp_path, trivy=source()))
+    assert data["sources"]["trivy"]["status"] == data["security_risk"] == "UNKNOWN"
+    assert data["recommendation"] == "REVIEW"
+
+
 def test_all_inputs_deterministic_sanitized_and_offline(tmp_path, monkeypatch):
     monkeypatch.setattr(socket, "socket", lambda *a, **kw: pytest.fail("network"))
     sources = {}

@@ -16,7 +16,9 @@ _LEVELS = {"none": 0, "note": 1, "warning": 2, "error": 3}
 
 
 def _object(value: object) -> dict[str, Any]:
-    if not isinstance(value, dict):
+    if not isinstance(value, dict) or any(
+        k in value for k in ("error", "errors", "Error", "Errors")
+    ):
         raise ValueError(_INVALID)
     return value
 

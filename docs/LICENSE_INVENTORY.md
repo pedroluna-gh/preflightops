@@ -68,7 +68,7 @@ Notice counts and hashes describe only the artifacts in this sample.
 | packaging | 26.3 | Expression Apache-2.0 OR BSD-2-Clause | 3 | ae9fdb8e9cd69eb71a97e653975b3d50f7bd8699c18cd97490d164ff835111be |
 | pandas | 2.3.3 | Legacy BSD License, unresolved | 1 | 27a1af37c53818efd0111302fd15e061d0d1c56e293072b96d37e2291bbcfb37 |
 | pathspec | 1.1.1 | Legacy Mozilla Public License 2.0 (MPL 2.0) | 1 | 455f0ecbdb01d142d469b0c3b78d4e64e29fae0c876c5b7fa7014da57f1dc837 |
-| pillow | 13.0.0 | Expression MIT-CMU | 1 | 963b769012af23ad52cbbbea8236874978bf23faac695bacfc922c3770b6a40e |
+| pillow | 13.1.0 | Expression MIT-CMU | 1 | d1dff8778100682ad1ad5b4ecf46021df20913539fef70a44424903ff5e4a500 |
 | pip | 26.2.1 | Expression MIT | 42 | d545b4fda27fb256d1212c9f78ee872baeb99758eb89a053556b54aa65e846d9 |
 | pip-api | 0.0.34 | Legacy Apache Software License | 1 | a1630645c6bcb9f38a81acf145ad1d5471c5b8392c5f592970616dc43a789a11 |
 | pip-audit | 2.10.1 | Legacy Apache Software License | 1 | fe811ef268ea23efef7b6a32853e660950c77b97535a7fd3eb443784ca19e09d |

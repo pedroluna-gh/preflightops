@@ -1,9 +1,11 @@
 # License review status
 
 **Pending for the Security Intelligence development lock.** Docutils changed
-from 0.23 to 0.23.2 in the quality toolchain. The updated inventory and exact
-lock digest require maintainer review before publication. The approval below
-is historical and applies only to the original v0.5.0 distribution.
+from 0.23 to 0.23.2 in the quality toolchain. Pillow changed from 13.0.0
+to 13.1.0 in the optional Streamlit dependency tree. Review the exact lock,
+the updated inventory and the native library notices in the selected Pillow
+wheels before publication. The approval below is historical and applies only
+to the original v0.5.0 distribution.
 
 ## Previous release
 

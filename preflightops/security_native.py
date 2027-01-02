@@ -120,8 +120,11 @@ def _trivy(data: object) -> Iterator[str]:
         if "MisconfSummary" in result:
             summary = _object(result["MisconfSummary"])
             count = summary.get("Failures")
+            successes = summary.get("Successes", 0)
             if (
                 summary.keys() - {"Successes", "Failures"}
+                or type(successes) is not int
+                or successes < 0
                 or type(count) is not int
                 or count != failures
             ):
